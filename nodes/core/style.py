@@ -1,8 +1,7 @@
 """
 File    : style.py
-Purpose : Core classes for working with visual styles.
-           `Style`   : A class for storing information about a visual style.
-           `StyleSet`: A container for storing multiple styles.
+Purpose : Defines the `Style` and `StyleSet` classes and the helpers used to
+          parse, store and apply visual styles to text prompts.
 Author  : Martin Rizzo | <martinrizzo@gmail.com>
 Date    : Apr 30, 2026
 Repo    : https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes
@@ -11,6 +10,39 @@ License : MIT
                           ComfyUI-ZImagePowerNodes
          ComfyUI nodes designed specifically for the "Z-Image" model.
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+ [PUBLIC API]
+
+    Style:
+        A class representing a single visual style.
+        Exposes these properties:
+         - `.name`, `.slug`, `.category`, `.description`, `.tags`, `.version`, `.version_tuple`
+        as well as these useful methods:
+         - `.apply_to_prompt(...)`      renders the style template against a user prompt.
+
+    StyleSet:
+        A class representing a collection of visual styles.
+        Stores multiple `Style` objects indexed by their names, and exposes
+        the property `.sorted_list`, as well as these useful methods:
+         - `StyleSet.from_string()`    creates a new `StyleSet` from a multi-line raw string.
+         - `.add_styles_from_string()` adds style definitions from a multi-line raw string.
+         - `.add_style()`              adds a single `Style` object to the set.
+         - `.get()`                    retrieves a style by name.
+         - `.by_category()`            makes a new `StyleSet` instance filtered by category.
+         - `.by_version()`             makes a new `StyleSet` instance filtered by version.
+         - `.categories()`             lists the style categories stored in the set.
+         - `.names()`                  lists the style names stored in the set.
+         - `.quoted_names()`           lists the quoted style names stored in the set.
+         - `.canonical_names()`        lists the canonical style names stored in the set.
+        It also supports the usual container protocol:
+         - `len()`, `in`, `[]`, `del`, iteration and copying.
+
+    remove_style_from_text(text, name)
+        Deletes a ">>>" style block from a raw style-definition string.
+
+    append_style_to_text(text, name, template)
+        Appends a new ">>>" style block at the end of a raw style-definition string.
+
 """
 from __future__ import annotations
 import re
