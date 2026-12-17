@@ -114,7 +114,7 @@ class StylePromptEncoderX22Advanced(io.ComfyNode):
 
         # apply the style template to the prompt
         if isinstance(style, Style):
-            prompt = style.apply_to_prompt(prompt, palette=palette)
+            prompt = style.apply_to_prompt(prompt, palette=palette, support_legacy_cheats=True)
 
         # encode the prompt using the provided text encoder (clip)
         prompt_tokens = clip.tokenize(prompt)

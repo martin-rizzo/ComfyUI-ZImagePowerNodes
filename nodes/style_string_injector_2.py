@@ -68,7 +68,7 @@ class StyleStringInjector2(io.ComfyNode):
         # apply the style template to the prompt
         prompt = string
         if style_obj:
-            prompt = style_obj.apply_to_prompt(prompt)
+            prompt = style_obj.apply_to_prompt(prompt, support_legacy_cheats=True)
 
         return io.NodeOutput( prompt )
 

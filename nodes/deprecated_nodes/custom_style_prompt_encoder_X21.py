@@ -105,7 +105,7 @@ class CustomStylePromptEncoderX21(io.ComfyNode):
 
         # apply the style template to the prompt
         if style_obj:
-            prompt = style_obj.apply_to_prompt(prompt, palette=palette)
+            prompt = style_obj.apply_to_prompt(prompt, palette=palette, support_legacy_cheats=True)
 
         # encode the prompt using the provided text encoder (clip)
         tokens = clip.tokenize(prompt)

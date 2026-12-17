@@ -49,8 +49,8 @@ import re
 import unicodedata
 from   typing          import Iterator
 from   collections.abc import KeysView
-from   .palette        import Palette
 from   .system         import logger
+from   .palette        import Palette
 VersionTuple = tuple[int, int, int]
 CommandTuple = tuple[str,str,str,str]
 
@@ -58,16 +58,24 @@ CommandTuple = tuple[str,str,str,str]
 _CLEAN_PATTERN = re.compile(r"[^a-z0-9_]")
 
 # Pattern used to extract the command name from a string.
-_COMMAND_NAME_PATTERN = re.compile(r'[a-zA-Z0-9.@*#+-]+')
+# (it also accepts the bracketed cheat-code form, e.g. "[@@]")
+_COMMAND_NAME_PATTERN = re.compile(r'[a-zA-Z0-9.@*#+\[\]-]+')
 
 # Pattern used to extract 'cheat-codes' from template or prompts.
-_CHEATCODE_PATTERN = re.compile(r"[@*#+-]+")
+_CHEATCODE_PATTERN_LEGACY = re.compile(r"\*\*([@*#+-]+)")
+_CHEATCODE_PATTERN        = re.compile(r"\[([@*#+-]+)\][ \t]*")
 
 # For undefined order, we use a tuple with two very high values.
 _UNDEFINED_ORDER = (999_999, 999_999)
 
 # List of style names that should be treated as empty/null styles.
 _INVALID_STYLE_NAMES = ( "", "none", "undefined" )
+
+# Tags used to delimit the slices.
+# Each one must be placed on its own line, with nothing else on it.
+SLICE_MODE_BEGIN  = "{-----"  #< Marks the beginning of the slicing mode
+SLICE_MODE_END    = "-----}"  #< Marks the end of the slicing mode
+NEXT_SLICE_MARKER = "------"  #< Indicates the start of the next slice
 
 
 #=============================== Style CLASS ===============================#
@@ -113,21 +121,14 @@ class Style:
                  version    : str | VersionTuple         = (0, 0, 0),
                  order      : tuple[int, int]            = _UNDEFINED_ORDER,
                  ):
-        self.name       : str             = name.strip()
-        self.template   : str             = ""
-        self.description: str             = description.strip()
-        self.tags       : str             = tags.strip()
-        self.category   : str             = category.strip()
-        self.order      : tuple[int, int] = order
-        self._versiontup: VersionTuple    = (0, 0, 0)
-
-        # convert template to string if necessary
-        if isinstance(template, str):
-            self.template = template.strip()
-        elif isinstance(template, (list,tuple)):
-            self.template = "\n".join(template).strip()
-        else:
-            raise ValueError("Invalid template format. Expected a string or a list/tuple of strings.")
+        self.name          : str                      = name.strip()
+        self.template      : str                      = ""
+        self.description   : str                      = description.strip()
+        self.tags          : str                      = tags.strip()
+        self.category      : str                      = category.strip()
+        self.order         : tuple[int, int]          = order
+        self._versiontup   : VersionTuple             = (0, 0, 0)
+        self._cmds_by_slice: list[list[CommandTuple]] = []
 
         # convert version to tuple if necessary
         if isinstance(version, str):
@@ -137,55 +138,99 @@ class Style:
         else:
             raise ValueError("Invalid version format. Expected a string or a tuple of 3 integers.")
 
-        # transform the template into easy-to-process commands
-        self._commands = self._parse_commands(self.template)
+        # ensure `self.template` is always a string with its leading and trailing whitespace stripped
+        if isinstance(template, str):
+            self.template = template.strip()
+        elif isinstance(template, list):
+            self.template = "\n".join(template).strip()
+        else:
+            raise ValueError("Invalid template format. Expected a string or a list of strings.")
 
+        # build a template for each slice within the original template
+        # (slices are defined by text segments enclosed in "{-----" ... "-----}" blocks)
+        sliced_templates = self._parse_sliced_templates(self.template)
+        for sliced_template in sliced_templates:
+            # transform the template into easy-to-process commands
+            # (one group of commands per slice found)
+            commands = self._parse_commands(sliced_template)
+            self._cmds_by_slice.append( commands )
 
 
     def apply_to_prompt(self,
                         prompt : str, *,
-                        palette: Palette | None = None,
+                        palette: Palette | None     = None,
+                        slice  : int                = 0,
+                        default: str | None         = None,
+                        support_legacy_cheats: bool = False
                         ) -> str:
         """
-        Applies the style to a given prompt, optionally resolving palette variables
-        and handling conditional cheat codes.
+        Applies the style template to a prompt and returns the resulting text.
 
         Args:
-            prompt : The input text prompt to be styled.
-            palette: Optional `Palette` object used to resolve color-related variables
-                     within the style template. If not provided, fallback values are used.
+            prompt  : The text prompt to be styled.
+                      Its leading and trailing whitespace is stripped, and any
+                      cheat-codes found at its beginning are extracted and removed.
+            palette : Optional `Palette` used to resolve the color variables of the template.
+            slice   : Index of the template slice to use. If the index is out of range,
+                      slice 0 is used as a fallback, unless a `default` string is provided.
+                      When the template defines no slices, the whole template is considered slice 0.
+            default : Optional string returned as-is when `slice` is out of range.
+            support_legacy_cheats: If True, the deprecated cheat-code syntax is also
+                      recognized: in addition to the bracketed form (`"[++@@] A portrait"`),
+                      cheat-codes prefixed by a double asterisk are accepted
+                      (`"**++@@ A portrait"`).
 
         Returns:
-            A string containing the fully processed and styled prompt.
+            The fully processed and styled prompt,
+            or `default` if the requested slice is out of range and `default` was provided.
         """
-        result    = []
-        prompt    = prompt.strip()
-        cheatcode = ""
+        result = []
 
-        # extract any cheat-code from the user prompt
-        if prompt.startswith("**"):
-            match = _CHEATCODE_PATTERN.match(prompt, pos=2)
-            if match:
-                cheatcode = match.group()
-                prompt    = prompt[match.end():]
+        # extract cheat-codes from the user prompt
+        cheatcodes, prompt = self._extract_cheatcodes(prompt.strip(), support_legacy_cheats=support_legacy_cheats)
+
+        # if the requested slice is out of range, the behavior depends on `default`:
+        #  - if a `default` string was provided, it is returned as-is;
+        #  - otherwise, the slice 0 is used as a fallback.
+        #
+        # slice 0 is always safe to use: when the template defines no slices,
+        # the entire template is treated as slice 0.
+        #
+        slice_index: int = slice
+        if not (0 <= slice_index < len(self._cmds_by_slice)):
+            if isinstance(default, str):
+                return default
+            else:
+                slice_index = 0
+
+        # extract the list of commands from the selected slice
+        commands: list[CommandTuple] = self._cmds_by_slice[slice_index]
 
         # process the template commands one by one
-        for command in self._commands:
-            command_name, command_extra, param1, param2 = command
+        for command_name, command_extra, param1, param2 in commands:
 
+            # STR: literal text copied verbatim from the template.
             if command_name == "STR":
                 result.append( param1 )
 
+            # PROMPT: injects the user's prompt, wrapped between parameters from the template.
+            elif command_name == "PROMPT" or command_name == "@":
+                result.append( param1 + prompt + param2 )
+
+            # IFPAL: inserts a palette-dependent text.
+            #   - when a palette is selected, insert param1 with its colors resolved against the palette;
+            #   - otherwise, insert the fallback text stored in param2.
             elif command_name == "IFPAL":
                 if palette: result.append( palette.resolve_variables( param1 ) )
                 else      : result.append( param2 )
 
+            # CHEAT: inserts a cheat-code if the user enabled it in the prompt.
+            #   - if the cheat is enabled, insert param1,
+            #   - otherwise, insert the fallback text stored in param2.
             elif command_name == "CHEAT":
-                if command_extra in cheatcode: result.append( param1 )
-                else                         : result.append( param2 )
-
-            elif command_name == "PROMPT" or command_name == "@":
-                result.append( param1 + prompt + param2 )
+                cheat = command_extra
+                if self._is_cheat_activated(cheat, cheatcodes): result.append( param1 )
+                else                                          : result.append( param2 )
 
         return "".join(result)
 
@@ -222,7 +267,7 @@ class Style:
           3. Lower-case, strip surrounding whitespace.
           4. Replace spaces and hyphens with underscores.
           5. Remove quotation (`'`, `"`)
-          6. Guard against null cases ("-", "none", empty string).
+          6. Guard against null cases (empty string, "-", "none", "null").
           7. Replace any remaining non-alphanumeric character with "x".
 
         Args:
@@ -306,14 +351,20 @@ class Style:
     @staticmethod
     def _extract_command_and_params(input_string: str, pos: int) -> tuple[int, str, str, str, str]:
         """
-        Extract keyword and value using index pointers to minimize string allocations.
+        Extract a single template command starting at `pos`.
 
+        The expected syntax is `NAME.extra param1|param2}`, where:
+          - `NAME`                is the command name, returned in upper case;
+          - `.extra`              is an optional suffix attached to the name;
+          - `param1` and `param2` are the optional parameters, delimited by '|'
+                                  and terminated by '}'.
         Args:
-            input_string : The source string to parse.
-            index        : The starting position in the string.
-
+            input_string : The source string being parsed.
+            pos          : The index at which the command begins.
         Returns:
-            A tuple of (keyword, value).
+            A tuple `(pos, command_name, command_extra, param1, param2)`,
+            where `pos` is the index right after the end of the command and
+            the remaining items are the parsed fields.
         """
         command = ""
         params  = ["", ""]
@@ -335,7 +386,7 @@ class Style:
 
             first_char = input_string[pos]
 
-            # if end-of-comand is reached, break the parameter loop
+            # if end-of-command is reached, break the parameter loop
             if first_char == '}':
                 pos += 1
                 break
@@ -360,7 +411,9 @@ class Style:
                 endcommand = input_string.find('}', pos)
                 end_pos = min( endparam if endparam>=0 else 99999, endcommand if endcommand>=0 else 99999 )
                 if end_pos == 99999:
-                    raise ValueError(f"Could not find end of parameter in IFPAL template tag")
+                    command_name = command.partition('.')[0].upper() or "<UNKNOWN>"
+                    raise ValueError(
+                        f"Could not find the end of the parameter for the '{command_name}' command: missing parameter separator '|' or closing '}}'.")
                 params[idx] = input_string[pos:end_pos].strip()
                 pos = end_pos+1
                 if end_pos == endcommand:
@@ -371,20 +424,194 @@ class Style:
 
 
     @staticmethod
-    def _parse_commands(input_text: str) -> list[CommandTuple]:
+    def _extract_cheatcodes(prompt: str, /,*, support_legacy_cheats: bool = False) -> tuple[str, str]:
         """
-        Parses a string into a list of tuples, distinguishing between command blocks 
-        and plain text segments.
+        Extracts the cheat-codes from the beginning of a user prompt.
+
+        Cheat-codes are optional markers placed at the very beginning of the
+        prompt, wrapped in square brackets (`"[...]"`) and made up of one or
+        more of the characters `@`, `*`, `#`, `+` and `-`, grouped in pairs
+        (e.g. `"[++@@] A portrait of a woman"`).
 
         Args:
-            input_text : The raw string containing text and command patterns '{$...}'.
+            prompt: The raw user prompt, which may or may not begin with cheat-codes.
+            support_legacy_cheats: If True, the deprecated cheat-code syntax is also
+                    recognized: in addition to the bracketed form (`"[++@@] A portrait"`),
+                    cheat-codes prefixed by a double asterisk are accepted
+                    (`"**++@@ A portrait of a woman"`).
 
         Returns:
-            A list of tuples:
-            - If command: ('COMMAND_NAME', 'param1', 'param2') 
-            (Note: for now, keeping the inner content as the command name).
-            - If plain text: ('TEXT', 'actual text segment', '')
+            A tuple of `(cheat_codes, remaining_prompt)` where:
+            - `cheat_codes`: the characters found inside the brackets (e.g. `"++@@"`),
+                             or an empty string if no cheat-code was found.
+            - `remaining_prompt`: the prompt with the cheat-codes removed.
+
+        Example:
+            >>> Style._extract_cheatcodes("[++@@] A portrait of a woman")
+            ('++@@', 'A portrait of a woman')
         """
+        # default bracketed syntax is always supported,
+        # the legacy syntax is supported on top of it only when requested
+        match = _CHEATCODE_PATTERN.match(prompt)
+        if not match and support_legacy_cheats:
+            match = _CHEATCODE_PATTERN_LEGACY.match(prompt)
+
+        if match:
+            return match.group(1), prompt[match.end():].lstrip()
+        return "", prompt
+
+
+    @staticmethod
+    def _is_cheat_activated(cheat: str, cheatcodes: str) -> bool:
+        """Return True if `cheat` appears at an even (pair-aligned) position."""
+        idx: int = cheatcodes.find(cheat) if len(cheat) == 2 else -1
+        while idx != -1:
+            if idx % 2 == 0:
+                return True
+            idx = cheatcodes.find(cheat, idx + 1)
+        return False 
+
+
+    @staticmethod
+    def _parse_sliced_templates(template: str | list[str]) -> list[list[str]]:
+        """
+        Splits a style template into one or more independent slices of text lines.
+
+        A template may hold several alternative versions of the same text
+        ("slices"), delimited by the following markers:
+
+            "{-----"  -> begins the slicing mode.
+            "------"  -> closes the current slice and opens the next one.
+            "-----}"  -> ends the slicing mode.
+
+        Lines found outside of any slice block are considered *shared*: they are
+        copied into every slice, which makes them ideal for common text such as
+        the final prompt injection. Lines found inside a slice belong only to
+        that slice.
+
+        Args:
+            template: The raw template, either as a single string or as a list
+                      of text lines.
+
+        Returns:
+            A list of slices, where each slice is a list of text lines.
+            The result always contains at least one slice: if the template has
+            no slicing markers, the whole template is returned as a single slice.
+
+        Example:
+            >>> Style._parse_sliced_templates("shared\n{-----\nA\n------\nB\n-----}")
+            [['shared', 'A'], ['shared', 'B']]
+        """
+
+        # ensure `template_lines` is always a list where each element is one text line of the template
+        template_lines: list[str]
+        if   isinstance(template, str ): template_lines = template.splitlines()
+        elif isinstance(template, list): template_lines = template
+        else: raise ValueError("Invalid template format. Expected a string or a list of strings.")
+
+        # lines found outside any slice block; they are shared by every slice
+        shared_lines : list[str]       = []
+        slices       : list[list[str]] = []
+        slice_index  : int             = -1
+
+        # walk through the template line by line,
+        # handling markers and regular text lines
+        for line in template_lines:
+
+            # slice-mode begin marker -> start slicing with slice_index = 0
+            if line == SLICE_MODE_BEGIN and slice_index == -1:
+                slice_index = 0
+                continue
+
+            # next-slice marker -> advance to the following slice (slice_index + 1)
+            if line == NEXT_SLICE_MARKER and slice_index >= 0:
+                slice_index += 1
+                continue
+
+            # slice-mode end marker -> leave slicing by setting slice_index = -1
+            if line == SLICE_MODE_END and slice_index >= 0:
+                slice_index = -1
+                continue
+
+            # 'line' is a regular text line, so we must decide where to store it:
+            #  - if we are not inside any slice (slice_index == -1),
+            #    append the line to every existing slice as well as to `shared_lines`
+            if slice_index == -1:
+                shared_lines.append(line)
+                for current_slice in slices:
+                    current_slice.append(line)
+                continue
+
+            # at this point we are inside the slice selected by `slice_index`,
+            # so the line is appended only to that slice; but....
+            # if `slices[slice_index]` does not exist yet, create it as a
+            # line-by-line copy of the text lines stored in `shared_lines`
+            while len(slices) <= slice_index:
+                slices.append( list(shared_lines) )
+
+            # now `slices[slice_index]` exists, so append the line to it
+            slices[slice_index].append(line)
+
+
+        return slices if slices else [ shared_lines ]
+
+
+
+    @staticmethod
+    def _parse_commands(template: str | list[str]) -> list[CommandTuple]:
+        """
+        Parses a style template into a flat list of commands and text segments.
+
+        A template is plain text that may embed commands wrapped in `{$ ... }`
+        blocks. Each command follows this syntax:
+
+            {$NAME.extra param1|param2}
+
+        where `NAME` is the command name (optionally followed by a `.extra`
+        suffix), and `param1` / `param2` are its parameters separated by a pipe
+        character. A parameter may be enclosed in quotes (`"` or `'`), in which
+        case everything between the quotes is taken verbatim.
+
+        The following command names are recognized:
+
+            "PROMPT"  : injects the user prompt between `param1` and `param2`.
+            "IFPAL"   : inserts `param1` when a palette is selected,
+                        otherwise inserts the fallback text `param2`.
+            "CHEAT.xx": inserts `param1` when the cheat-code `xx` was enabled
+                        in the user prompt, otherwise inserts the fallback text `param2`.
+                        `xx` must be exactly 2 characters long, and each one of them
+                        must be one of: '@', '*', '#', '+' or '-'.
+
+        Abbreviations:
+            "@"      : abbreviation of "PROMPT"; injects the user prompt, e.g. "{$@}"
+            "[xx]"   : abbreviation of "CHEAT"; e.g. "{$[++] param1 | param2}"
+            "**xx"   : abbreviation of "CHEAT" (deprecated); e.g. "{$**++ param1 | param2}"
+
+        Any other command name is considered invalid: it is reported through
+        the logger and kept as plain text.
+
+        Args:
+            template: The raw template, either as a single string or as a list of text lines.
+
+        Returns:
+            A list of `CommandTuple` items, each one being a
+            `(command_name, command_extra, param1, param2)` tuple.
+
+        Example:
+            >>> Style._parse_commands("A {$@} of {$IFPAL red|blue} cat")
+            [('STR'   , '', 'A '  , ''    ),
+             ('PROMPT', '', ''    , ''    ),
+             ('STR'   , '', ' of ', ''    ),
+             ('IFPAL' , '', 'red' , 'blue'),
+             ('STR'   , '', ' cat', ''    )]
+        """
+
+        # ensure `input_text` is always a string holding the full template content
+        input_text: str
+        if   isinstance(template, str ): input_text = template
+        elif isinstance(template, list): input_text = "\n".join(template)
+        else: raise ValueError("Invalid template format. Expected a string or a list of strings.")
+
         pos = 0
         commands: list[CommandTuple] = []
         while True:
@@ -402,21 +629,33 @@ class Style:
 
             # extract the whole information of the command,
             end_pos, command_name, command_extra, param1, param2 = Style._extract_command_and_params(input_text, pos+2)
+            discard_cmd = False
 
-            # convert abreviated forms into valid commands
+            # convert abbreviated forms into valid commands
             if command_name == "@":
                 command_name, command_extra  = "PROMPT", ""
             elif command_name.startswith("**"):
                 command_name, command_extra = "CHEAT", command_name[2:]
+            elif command_name.startswith("[") and command_name.endswith("]"):
+                command_name, command_extra = "CHEAT", command_name[1:-1]
+                if len(command_extra) != 2:
+                    logger.warning(f"Invalid cheat-code '{command_extra}' in style template, " "the {$[xx]} abbreviation requires exactly 2 characters")
+                    discard_cmd = True
 
-            # but if it is not recognized as a command then add it as simple "STRING"
-            if not command_name in ("@", "IFPAL", "CHEAT", "PROMPT"):
-                logger.debug(f"Invalid command '({command_name})' in style template")
+            # if the command still cannot be recognized, report the problem and discard it
+            if not command_name in ( "STR", "PROMPT", "IFPAL", "CHEAT" ):
+                logger.debug(f"Invalid command '{command_name}' in style template")
+                discard_cmd = True
+
+            # if the command was discarded because of an error,
+            # keep the raw text as a simple "STR" (literal string) instead
+            if discard_cmd:
                 commands.append(( "STR", "", input_text[pos:end_pos], "" ))
                 pos = end_pos
                 continue
 
-            # finally add the found command and advance
+            # if everything went well and no error was found,
+            # add the parsed command and advance past it
             commands.append(( command_name, command_extra, param1, param2 ))
             pos = end_pos
 
@@ -431,11 +670,13 @@ class Style:
     def __repr__(self) -> str:
         """Return an unambiguous string representation of the Style instance that can be used to recreate it."""
         return (
-            f"Style({self.name!r}, "
+            f"{type(self).__name__}({self.name!r}, "
             f"template={self.template!r}, "
             f"description={self.description!r}, "
             f"tags={self.tags!r}, "
-            f"version={self.version!r})"
+            f"category={self.category!r}, "
+            f"version={self.version!r}, "
+            f"order={self.order!r})"
         )
 
 
@@ -483,7 +724,7 @@ class StyleSet:
     @property
     def sorted_list(self) -> list[Style]:
         """
-        Returns a list of styles sorted by its order property.
+        Returns a list of styles sorted by their order property.
         """
         if  self._sorted_list is None:
             self._sorted_list = sorted(
@@ -571,7 +812,7 @@ class StyleSet:
         all_lines = string.strip().splitlines() if isinstance(string,str) else string
 
         # skip file identifier line if present (must be the first line)
-        if all_lines and all_lines[0].startswith("#!"):
+        if all_lines and all_lines[0].startswith("@"):
             all_lines.pop(0)
 
         # if the input string does not contain any explicit style definitions (>>>),
@@ -595,12 +836,16 @@ class StyleSet:
             line = line.rstrip()  #< trailing whitespaces are lost at the end of each line
 
             # if the line is a comment:
-            #   - if the comment starts with '@', attempt to extract the parameter
+            #   - if the comment starts with '@', attempt to extract the metadata parameters
             #   - otherwise, skip the line completely
             if line.startswith(">##"):
                 comment = line[3:].strip()
                 if comment.startswith("@"):
-                    param, _, value = line[3:].partition(":")
+                    param, sep, value = comment.partition(":")
+                    if not sep:
+                        logger.warning(f"Malformed metadata line, missing ':' in {line!r}")
+                        continue
+
                     param = param.strip().upper()
                     value = value.strip()
                     if   param == "@DESCRIPTION": pending_desc     = value
@@ -828,6 +1073,10 @@ class StyleSet:
         canonical_name = Style.canonicalize_name(style_name)
         del self._styles_by_canonical[canonical_name]
 
+        # reset the sorted list cache,
+        # otherwise it would still hold the removed style
+        self._sorted_list = None
+
 
     def __contains__(self, style_name: str) -> bool:
         """
@@ -896,6 +1145,8 @@ def remove_style_from_text(text: str, name: str) -> str:
     # find the end of the style definition
     end = None
     for i, line in enumerate(lines[start + 1:], start=start + 1):
+        # NOTE: the ">::" and "{#" markers are only kept for compatibility
+        # with an older style format, and could be removed
         if line.startswith((">>>", ">::", "{#")):
             end = i
             break

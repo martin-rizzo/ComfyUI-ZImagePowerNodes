@@ -228,6 +228,9 @@ class ZImagePowerNodesExtension(ComfyExtension):
         from .nodes.palette_library_v20 import PaletteLibraryV20
         _register_node( PaletteLibraryV20, nodes, subcategory )
 
+        from .nodes.inject_style_and_palette_into_text import InjectStyleAndPaletteIntoText
+        _register_node( InjectStyleAndPaletteIntoText, nodes, subcategory )
+
 
         #--[ utils ]-----------------------------
         subcategory = "utils"
