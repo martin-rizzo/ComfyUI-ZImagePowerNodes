@@ -77,6 +77,13 @@ SLICE_MODE_BEGIN  = "{-----"  #< Marks the beginning of the slicing mode
 SLICE_MODE_END    = "-----}"  #< Marks the end of the slicing mode
 NEXT_SLICE_MARKER = "------"  #< Indicates the start of the next slice
 
+# ???
+# (used by `Style.is_short_prompt`).
+_SHORT_PROMPT_MAX_CHARS = 160
+
+# ???
+# (used by `Style.is_short_prompt`).
+_CJK_CHAR_WEIGHT = 3
 
 #=============================== Style CLASS ===============================#
 
@@ -346,6 +353,70 @@ class Style:
         # ensure there are at least three elements by padding with zeros and return
         digits = digits + [0, 0, 0]
         return (digits[0], digits[1], digits[2])
+
+
+    @staticmethod
+    def is_short_prompt(prompt: str, *,
+                        max_chars: int = _SHORT_PROMPT_MAX_CHARS
+                        ) -> bool:
+        """
+        Determines whether a prompt is short enough to be considered "light".
+
+        A prompt is regarded as short when it carries little descriptive
+        information, which usually happens when the user types only a few
+        words. Callers can use this to decide whether to skip applying the
+        style template to prompts that are too short.
+
+        Args:
+            prompt   : The text prompt to evaluate.
+            max_chars: Maximum number of effective characters allowed for
+                       the prompt to be considered short.
+
+        Returns:
+            True if the prompt is empty or short, False otherwise.
+
+        Example:
+            >>> Style.is_short_prompt("a cat sitting on a wooden chair")
+            True
+            >>> Style.is_short_prompt("a majestic lion roaring under the golden "
+            ...                       "sunlight of the vast african savannah at sunset")
+            False
+        """
+        if not prompt:
+                return True
+
+        # fast path: pure ASCII text can never contain CJK characters,
+        # so if it already fits within `max_chars` we can return early.
+        if prompt.isascii():
+            if len(prompt) <= max_chars: return True
+
+            # ASCII mode: count the characters,
+            # skipping whitespace and control codes
+            chars = 0
+            for ch in prompt:
+                if ord(ch) <= 32: continue
+                chars += 1
+                if chars > max_chars:
+                    return False
+
+        else:
+
+            # unicode mode: count the characters, assigning a higher weight
+            # to East-Asian (CJK) glyphs, which carry more information
+            cjk_weight = _CJK_CHAR_WEIGHT
+            chars = 0
+            for ch in prompt:
+                code = ord(ch)
+                if code <= 32: continue
+                if ( (0x4E00 <= code <= 0x9FFF) or (0xAC00 <= code <= 0xD7AF) or
+                     (0x3040 <= code <= 0x30FF) or (0x3400 <= code <= 0x4DBF) or
+                     (0xF900 <= code <= 0xFAFF)
+                ):    chars += cjk_weight
+                else: chars += 1
+                if chars > max_chars:
+                    return False
+
+        return True
 
 
     @staticmethod

@@ -1,8 +1,8 @@
 {
   "id": "43e11336-f33f-4dbe-aee6-0b3ec1e4e36f",
   "revision": 0,
-  "last_node_id": 89,
-  "last_link_id": 197,
+  "last_node_id": 90,
+  "last_link_id": 207,
   "nodes": [
     {
       "id": 22,
@@ -18,6 +18,9 @@
       "flags": {},
       "order": 4,
       "mode": 0,
+      "properties": {
+        "Node name for S&R": "SaveImage //ZImagePowerNodes"
+      },
       "inputs": [
         {
           "name": "images",
@@ -26,9 +29,6 @@
         }
       ],
       "outputs": [],
-      "properties": {
-        "Node name for S&R": "SaveImage //ZImagePowerNodes"
-      },
       "widgets_values": [
         "ZIT/%date:yyyy_MM_dd%/ZIT",
         true
@@ -52,6 +52,9 @@
       "flags": {},
       "order": 0,
       "mode": 0,
+      "properties": {
+        "previewExposures": []
+      },
       "inputs": [
         {
           "label": "style",
@@ -189,16 +192,13 @@
           ]
         }
       ],
-      "properties": {
-        "previewExposures": []
-      },
       "widgets_values": [
-        1,
+        3,
         "iPhone Photo",
-        "A slender blonde woman with freckles, wearing a white and black zebra-print full-body jumpsuit with long sleeves and a high neckline. She's walking, showing a glimpse of her back, in a labyrinthine stone maze, looking lost and uncertain. His left arm is slightly raised. She wears high heels. The maze features tall, narrow corridors with curved walls and reddish stone columns. A massive, carved demon head looms on one wall. A weathered wooden sign above the entrance reads \"The Dark MAZE of FORBIDDEN DESIRES\".",
+        "A cinematic, low-angle shot of a young woman standing on a concrete staircase in the lower foreground, looking up in awe. She is facing away from the viewer, wearing a dark jacket with a prominent red hood, dark shorts, and a green backpack. To her left, a large rectangular sign displaying the Japanese text “注意！ゴジラ横断” is mounted on a metal pole, surrounded by lush green plants at the bottom left corner.\nDominating the mid-ground and upper portion of the image, a massive, Godzilla-like monster looms over a busy highway that stretches horizontally across the middle of the frame. The creature is depicted with the half of its body emerging above the highway barrier, showcasing a textured, reptilian hide with scales and ridges, sharp teeth, and piercing glowing red eyes. The monster's massive claws and head are visible as it towers over the city structures.\nThe background features tall city buildings shrouded in thick mist and atmospheric haze. Wires and cables stretch across the upper portion of the scene, adding to the urban complexity. There is a palpable sense of destruction and movement; dust and debris rise from the base of the stairs and the highway, creating a dynamic atmosphere. A red illuminated sign is visible on the left side near the stairs, and the lighting emphasizes the scale of the monster against the urban environment.",
         8,
         -2.7755575615628914e-17,
-        true,
+        false,
         0,
         0,
         0,
@@ -214,12 +214,12 @@
         false
       ],
       "widgets_values_named": {
-        "seed": 1,
+        "seed": 3,
         "style_1": "iPhone Photo",
-        "prompt": "A slender blonde woman with freckles, wearing a white and black zebra-print full-body jumpsuit with long sleeves and a high neckline. She's walking, showing a glimpse of her back, in a labyrinthine stone maze, looking lost and uncertain. His left arm is slightly raised. She wears high heels. The maze features tall, narrow corridors with curved walls and reddish stone columns. A massive, carved demon head looms on one wall. A weathered wooden sign above the entrance reads \"The Dark MAZE of FORBIDDEN DESIRES\".",
+        "prompt": "A cinematic, low-angle shot of a young woman standing on a concrete staircase in the lower foreground, looking up in awe. She is facing away from the viewer, wearing a dark jacket with a prominent red hood, dark shorts, and a green backpack. To her left, a large rectangular sign displaying the Japanese text “注意！ゴジラ横断” is mounted on a metal pole, surrounded by lush green plants at the bottom left corner.\nDominating the mid-ground and upper portion of the image, a massive, Godzilla-like monster looms over a busy highway that stretches horizontally across the middle of the frame. The creature is depicted with the half of its body emerging above the highway barrier, showcasing a textured, reptilian hide with scales and ridges, sharp teeth, and piercing glowing red eyes. The monster's massive claws and head are visible as it towers over the city structures.\nThe background features tall city buildings shrouded in thick mist and atmospheric haze. Wires and cables stretch across the upper portion of the scene, adding to the urban complexity. There is a palpable sense of destruction and movement; dust and debris rise from the base of the stairs and the highway, creating a dynamic atmosphere. A red illuminated sign is visible on the left side near the stairs, and the lighting emphasizes the scale of the monster against the urban environment.",
         "steps": 8,
         "initial_bias": -2.7755575615628914e-17,
-        "turbo_creativity": true,
+        "turbo_creativity": false,
         "filter4_tweak": 0,
         "filter5_tweak": 0,
         "filter1_tweak": 0,
@@ -251,10 +251,10 @@
       },
       "order": 1,
       "mode": 0,
+      "properties": {},
       "inputs": [],
       "outputs": [],
       "title": "REQUIREMENTS",
-      "properties": {},
       "widgets_values": [
         "## Software Requirements\n\n* __[ComfyUI](https://github.com/Comfy-Org/ComfyUI)__ v0.27 or higher, preferably the latest available version.\n* __[Z-Image Power Nodes](https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes)__ v2.1.4 or higher\n* __[ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)__ (only if you intend to use GGUF checkpoints)\n\n## Model Requirements\n\n**diffusion_models**\n\n- __[z_image_turbo_int8_convrot_bf16emixed.safetensors](https://huggingface.co/martin-rizzo/Z-Image-Turbo-INT8-ConvRot-ComfyUI/resolve/main/z_image_turbo_int8_convrot_bf16emixed.safetensors)__ [6.17 GB]\n\n**text_encoders**\n\n- __[qwen3-4b_int8_convrot_fp16emixed.safetensors](https://huggingface.co/martin-rizzo/Qwen3-4B-INT8-ConvRot-ComfyUI/resolve/main/qwen3-4b_int8_convrot_fp16emixed.safetensors)__ [4.42 GB]\n\n**vae**\n\n- __[Z-Image_half_natural_vae.safetensors](https://huggingface.co/easygoing0114/Z-Image_clear_vae/resolve/main/Z-Image_half_natural_vae.safetensors)__ [335 MB]\n\n\n## Model Storage Location\n\n```\n📂 ComfyUI/\n├── 📂 models/\n│   │\n│   └── 📂 diffusion_models/\n│   │   └── z_image_turbo_int8_convrot_bf16emixed.safetensors\n│   │\n│   ├── 📂 text_encoders/\n│   │   └── qwen3-4b_int8_convrot_fp16emixed.safetensors\n│   │\n│   ├── 📂 vae/\n│   │   └── Z-Image_half_natural_vae.safetensors\n```\n\nPlease ensure you update ComfyUI first and have the latest version of the Z-Image Power Nodes installed.\n\n## Alternative Checkpoints\n\n> The following checkpoints are provided as an alternative in the event of any issue.\n> Due to the wide variety of GPUs, VRAM capacities, and ComfyUI versions, it's hard to recommend a specific checkpoint, as it's best to test how each one performs on your own system.\n\n**diffusion_models**\n\n- __[z_image_turbo-Q5_K_S.gguf](https://huggingface.co/jayn7/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q5_K_S.gguf)__ [5.19 GB] : GGUF\n- __[z_image_turbo_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors)__ [6.20 GB] : ComfyOrg I8ConvRot\n- __[z_image_turbo_bf16.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors)__ [12.3 GB] : ComfyOrg BF16\n\n**text_encoders**\n\n- __[Qwen3-4B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf)__ [4.28 GB] : GGUF\n- __[qwen_3_4b_fp8_mixed.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors)__ [5.63 GB] : ComfyOrg FP8\n- __[qwen_3_4b.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors)__ [8.04 GB] : ComfyOrg BF16\n\n**vae**\n\n- __[ae.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors)__ [335 MB] : ComfyOrg\n- More: [Z-Image_clear_vae](https://huggingface.co/easygoing0114/Z-Image_clear_vae), [Z-Image_Anime_VAE](https://huggingface.co/Anzhc/Z-Image_Anime_VAE)\n\n\n"
       ],
@@ -278,10 +278,10 @@
       "flags": {},
       "order": 2,
       "mode": 0,
+      "properties": {},
       "inputs": [],
       "outputs": [],
       "title": "README",
-      "properties": {},
       "widgets_values": [
         "## 🦸 Zuper Workflows [ADVANCED]\n\nThis workflow enhances the quality of images generated with Z-Image Turbo (ZIT). It introduces advanced parameters for precise control without sacrificing ease of use. Since the workflow leverages comfy_kitchen, subgraphs, and INT8-ConvRot quantization, along with the visual features of Node 2.0, it is recommended to run the latest version of ComfyUI with all these features enabled.\n\n\n## Parameters\n\n__seed__\n* The initial number for random generation. Each unique seed produces a different image.\n* Results in significantly more dramatic variations when __\"turbo_creativity\"__ is turned on.\n\n__style__\n* The visual style that defines the overall look of your final image.\n\n__prompt__\n* The text description of what you want to see, including subjects, actions, and settings.\n* Avoid style keywords such as photo, comic, or blur, as the selected styles handle all visual effects automatically.\n\n__steps__\n* The number of iterations performed during the denoising process.\n* The optimal setting is 8 steps. Increase this value only if you require better quality or need to fix minor hallucinations caused by __\"turbo_creativity\"__, keeping in mind that higher step counts result in longer render times.\n\n__noise_shift__\n* Adjusts the starting noise to generate small variations in the final image or even correct minor hallucinations.\n* 0.0 is the optimal setting and is generally best left unchanged, as its effects can be unpredictable.\n\n__turbo_creativity__\n* Shakes up the generation process to produce unique and original compositions, avoiding the generic AI aesthetic.\n* This option may generate hallucinations and duplicated elements, especially in high-contrast images.\n* Disable it when you need highly precise and complex images.\n* Enable it when exploring creative compositions that show substantial variations across different seeds.\n* Using __\"turbo_creativity\"__ may require testing multiple seeds to find the ideal one.\n* Minor defects and small hallucinations can be corrected by adjusting the __\"steps\"__ and __\"noise_shift\"__ parameters.\n\n__brightness__\n* Adjusts the overall brightness of the image.\n* Positive values lighten the image, while negative values darken it.\n\n__contrast__\n* Adjusts the difference between light and dark areas in the image.\n* Positive values increase contrast, making darks darker and lights lighter for a more striking appearance.\n* Negative values decrease contrast, resulting in a flatter, more muted look.\n\n__color__\n* Adjusts the color saturation of the image.\n* Positive values produce highly colorful images.\n* If the colors appear too intense or artificial, negative values are generally recommended.\n\n__color_warp__\n* Slightly adjusts the overall color tint of the image.\n* Useful for calibrating skin tones or shifting the palette toward more vibrant or extravagant hues.\n\n__color_softness__\n* Smooths color transitions across the image.\n* A value of 0.0 leaves the image colors unmodified.\n* Both positive and negative values soften the transitions between colors, which could give the image a more realistic appearance.\n\n__detailed_sampling__\n* Applies a different sampling method during the final steps to add finer details, although it may increase generation time.\n\n__orientation__\n* Sets the orientation of the final image, where vertical creates a portrait format and horizontal creates a landscape format.\n\n__aspect_ratio__\n* Determines the proportional relationship between the width and height of the final image.\n\n__ck_attention__\n* Enables Comfy-Kitchen attention to accelerate generation.\n* Works best in newer ComfyUI versions and is recommended to stay enabled.\n\n__zimage_turbo_file__\n* The checkpoint file used for the Z-Image Turbo diffusion model.\n\n__qwen3_4b_file__\n* The checkpoint file used as the text encoder, which must be based on the Qwen3-4b model.\n\n__vae_file__\n* The checkpoint file used for the variational autoencoder.\n\n__imprint_style_label__\n* Prints the name of the selected style directly onto the image.\n"
       ],
@@ -305,10 +305,10 @@
       "flags": {},
       "order": 3,
       "mode": 0,
+      "properties": {},
       "inputs": [],
       "outputs": [],
       "title": "ABOUT",
-      "properties": {},
       "widgets_values": [
         "## Where to Find the Latest Version of Zuper Workflows\n  * Github  : https://github.com/martin-rizzo/ZuperWorkflows\n  * CivitAI : https://civitai.red/models/3034056/zuper-workflows\n\n## Other Related Repositories for Z-Image Turbo\n  * Z-Image Power Nodes       : https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes\n  * Z-Image Total Fun!        : https://github.com/martin-rizzo/ZImageTotalFun\n  * Amazing Z-Image Workflows : https://github.com/martin-rizzo/AmazingZImageWorkflow\n\n## Where to Find Me\n  * CivitAI : https://civitai.red/user/Photographer\n"
       ],
@@ -350,8 +350,8 @@
         "version": 1,
         "state": {
           "lastGroupId": 5,
-          "lastNodeId": 89,
-          "lastLinkId": 197,
+          "lastNodeId": 90,
+          "lastLinkId": 207,
           "lastRerouteId": 0
         },
         "revision": 0,
@@ -384,8 +384,8 @@
               150
             ],
             "pos": [
-              -960.8552037493341,
-              -551.268163218766
+              -936.9903382733843,
+              -541.3042334159649
             ]
           },
           {
@@ -393,12 +393,12 @@
             "name": "style_1",
             "type": "ZIPN_STYLE",
             "linkIds": [
-              182
+              206
             ],
             "label": "style",
             "pos": [
-              -960.8552037493341,
-              -531.268163218766
+              -936.9903382733843,
+              -513.3522768209234
             ]
           },
           {
@@ -406,11 +406,11 @@
             "name": "prompt",
             "type": "STRING",
             "linkIds": [
-              183
+              207
             ],
             "pos": [
-              -960.8552037493341,
-              -511.26816321876595
+              -936.9903382733843,
+              -466.40779053702704
             ]
           },
           {
@@ -421,8 +421,8 @@
               151
             ],
             "pos": [
-              -960.8552037493341,
-              -491.26816321876595
+              -936.9903382733843,
+              -419.4633867560933
             ]
           },
           {
@@ -434,8 +434,8 @@
             ],
             "label": "noise_shift",
             "pos": [
-              -960.8552037493341,
-              -471.26816321876595
+              -936.9903382733843,
+              -391.5114124818456
             ]
           },
           {
@@ -446,8 +446,8 @@
               153
             ],
             "pos": [
-              -960.8552037493341,
-              -451.26816321876595
+              -936.9903382733843,
+              -363.5593792769102
             ]
           },
           {
@@ -459,8 +459,8 @@
             ],
             "label": "brightness",
             "pos": [
-              -960.8552037493341,
-              -431.26816321876595
+              -936.9903382733843,
+              -335.6074992917626
             ]
           },
           {
@@ -472,8 +472,8 @@
             ],
             "label": "contrast",
             "pos": [
-              -960.8552037493341,
-              -411.26816321876595
+              -936.9903382733843,
+              -307.6555603759274
             ]
           },
           {
@@ -485,8 +485,8 @@
             ],
             "label": "color",
             "pos": [
-              -960.8552037493341,
-              -391.26816321876595
+              -936.9903382733843,
+              -279.7035566363358
             ]
           },
           {
@@ -498,8 +498,8 @@
             ],
             "label": "color_warp",
             "pos": [
-              -960.8552037493341,
-              -371.26816321876595
+              -936.9903382733843,
+              -251.75158236208802
             ]
           },
           {
@@ -511,8 +511,8 @@
             ],
             "label": "color_softness",
             "pos": [
-              -960.8552037493341,
-              -351.26816321876595
+              -936.9903382733843,
+              -223.79961398090904
             ]
           },
           {
@@ -524,8 +524,8 @@
             ],
             "label": "detailed_sampling",
             "pos": [
-              -960.8552037493341,
-              -331.26816321876595
+              -936.9903382733843,
+              -195.84766917200503
             ]
           },
           {
@@ -536,8 +536,8 @@
               35
             ],
             "pos": [
-              -960.8552037493341,
-              -311.26816321876595
+              -936.9903382733843,
+              -163.91374244396113
             ]
           },
           {
@@ -549,8 +549,8 @@
             ],
             "label": "aspect_ratio",
             "pos": [
-              -960.8552037493341,
-              -291.26816321876595
+              -936.9903382733843,
+              -131.97981571591723
             ]
           },
           {
@@ -562,8 +562,8 @@
             ],
             "label": "ck_attention",
             "pos": [
-              -960.8552037493341,
-              -271.26816321876595
+              -936.9903382733843,
+              -104.02781197632571
             ]
           },
           {
@@ -575,8 +575,8 @@
             ],
             "label": "zimage_turbo_file",
             "pos": [
-              -960.8552037493341,
-              -251.26816321876595
+              -936.9903382733843,
+              -76.07584359514668
             ]
           },
           {
@@ -588,8 +588,8 @@
             ],
             "label": "qwen3_4b_file",
             "pos": [
-              -960.8552037493341,
-              -231.26816321876595
+              -936.9903382733843,
+              -48.12393414465531
             ]
           },
           {
@@ -601,8 +601,8 @@
             ],
             "label": "vae_file",
             "pos": [
-              -960.8552037493341,
-              -211.26816321876595
+              -936.9903382733843,
+              -20.17198933575126
             ]
           },
           {
@@ -614,8 +614,8 @@
             ],
             "label": "imprint_style_label",
             "pos": [
-              -960.8552037493341,
-              -191.26816321876595
+              -936.9903382733843,
+              7.780014403840273
             ]
           }
         ],
@@ -628,8 +628,8 @@
               144
             ],
             "pos": [
-              3734.379171250666,
-              -211.26816321876595
+              3710.3789825591825,
+              -205.26816321876595
             ]
           }
         ],
@@ -649,6 +649,16 @@
             "flags": {},
             "order": 4,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "VAELoader",
+              "models": [
+                {
+                  "name": "Z-Image_half_natural_vae.safetensors",
+                  "url": "https://huggingface.co/easygoing0114/Z-Image_clear_vae/resolve/main/Z-Image_half_natural_vae.safetensors",
+                  "directory": "vae"
+                }
+              ]
+            },
             "inputs": [
               {
                 "localized_name": "vae_name",
@@ -671,16 +681,6 @@
               }
             ],
             "title": "- Load VAE",
-            "properties": {
-              "Node name for S&R": "VAELoader",
-              "models": [
-                {
-                  "name": "Z-Image_half_natural_vae.safetensors",
-                  "url": "https://huggingface.co/easygoing0114/Z-Image_clear_vae/resolve/main/Z-Image_half_natural_vae.safetensors",
-                  "directory": "vae"
-                }
-              ]
-            },
             "widgets_values": [
               "Z-Image_half_natural_vae.safetensors"
             ],
@@ -705,6 +705,16 @@
             "flags": {},
             "order": 3,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "LoadZImageModel //ZImagePowerNodes",
+              "models": [
+                {
+                  "name": "z_image_turbo_int8_convrot_bf16emixed.safetensors",
+                  "url": "https://huggingface.co/martin-rizzo/Z-Image-Turbo-INT8-ConvRot-ComfyUI/resolve/main/z_image_turbo_int8_convrot_bf16emixed.safetensors",
+                  "directory": "diffusion_models"
+                }
+              ]
+            },
             "inputs": [
               {
                 "localized_name": "checkpoint",
@@ -727,16 +737,6 @@
               }
             ],
             "title": "⚗️🔬| - Load Z-Image Model (safetensors / gguf)",
-            "properties": {
-              "Node name for S&R": "LoadZImageModel //ZImagePowerNodes",
-              "models": [
-                {
-                  "name": "z_image_turbo_int8_convrot_bf16emixed.safetensors",
-                  "url": "https://huggingface.co/martin-rizzo/Z-Image-Turbo-INT8-ConvRot-ComfyUI/resolve/main/z_image_turbo_int8_convrot_bf16emixed.safetensors",
-                  "directory": "diffusion_models"
-                }
-              ]
-            },
             "widgets_values": [
               "z_image_turbo_int8_convrot_bf16emixed.safetensors",
               false
@@ -763,6 +763,16 @@
             "flags": {},
             "order": 2,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "LoadQwen34bModel //ZImagePowerNodes",
+              "models": [
+                {
+                  "name": "qwen3-4b_int8_convrot_fp16emixed.safetensors",
+                  "url": "https://huggingface.co/martin-rizzo/Qwen3-4B-INT8-ConvRot-ComfyUI/resolve/main/qwen3-4b_int8_convrot_fp16emixed.safetensors",
+                  "directory": "text_encoders"
+                }
+              ]
+            },
             "inputs": [
               {
                 "localized_name": "checkpoint",
@@ -785,16 +795,6 @@
               }
             ],
             "title": "⚗️🔬| - Load Qwen3-4B Model (safetensors / gguf)",
-            "properties": {
-              "Node name for S&R": "LoadQwen34bModel //ZImagePowerNodes",
-              "models": [
-                {
-                  "name": "qwen3-4b_int8_convrot_fp16emixed.safetensors",
-                  "url": "https://huggingface.co/martin-rizzo/Qwen3-4B-INT8-ConvRot-ComfyUI/resolve/main/qwen3-4b_int8_convrot_fp16emixed.safetensors",
-                  "directory": "text_encoders"
-                }
-              ]
-            },
             "widgets_values": [
               "qwen3-4b_int8_convrot_fp16emixed.safetensors",
               false,
@@ -823,6 +823,9 @@
             "flags": {},
             "order": 7,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "ComfyKitchenAttentionEnabler //ZImagePowerNodes"
+            },
             "inputs": [
               {
                 "localized_name": "model",
@@ -850,9 +853,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "ComfyKitchenAttentionEnabler //ZImagePowerNodes"
-            },
             "widgets_values": [
               true
             ],
@@ -874,6 +874,9 @@
             "flags": {},
             "order": 5,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "EmptyZImageLatentImage //ZImagePowerNodes"
+            },
             "inputs": [
               {
                 "localized_name": "orientation",
@@ -904,9 +907,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "EmptyZImageLatentImage //ZImagePowerNodes"
-            },
             "widgets_values": [
               false,
               "3:2  (photo)",
@@ -934,6 +934,9 @@
             "flags": {},
             "order": 6,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "AdvancedVAEDecoderX21 //ZImagePowerNodes"
+            },
             "inputs": [
               {
                 "localized_name": "samples",
@@ -958,9 +961,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "AdvancedVAEDecoderX21 //ZImagePowerNodes"
-            },
             "widgets_values": [
               true,
               false
@@ -976,8 +976,8 @@
             "id": 23,
             "type": "Reroute",
             "pos": [
-              610,
-              820
+              620,
+              700
             ],
             "size": [
               75,
@@ -986,6 +986,10 @@
             "flags": {},
             "order": 8,
             "mode": 0,
+            "properties": {
+              "showOutputText": false,
+              "horizontal": false
+            },
             "inputs": [
               {
                 "name": "",
@@ -1001,18 +1005,14 @@
                   50
                 ]
               }
-            ],
-            "properties": {
-              "showOutputText": false,
-              "horizontal": false
-            }
+            ]
           },
           {
             "id": 24,
             "type": "Reroute",
             "pos": [
-              2040,
-              830
+              2050,
+              710
             ],
             "size": [
               75,
@@ -1021,6 +1021,10 @@
             "flags": {},
             "order": 9,
             "mode": 0,
+            "properties": {
+              "showOutputText": false,
+              "horizontal": false
+            },
             "inputs": [
               {
                 "name": "",
@@ -1036,11 +1040,7 @@
                   51
                 ]
               }
-            ],
-            "properties": {
-              "showOutputText": false,
-              "horizontal": false
-            }
+            ]
           },
           {
             "id": 37,
@@ -1056,6 +1056,10 @@
             "flags": {},
             "order": 10,
             "mode": 0,
+            "properties": {
+              "showOutputText": false,
+              "horizontal": false
+            },
             "inputs": [
               {
                 "name": "",
@@ -1073,26 +1077,25 @@
                   195
                 ]
               }
-            ],
-            "properties": {
-              "showOutputText": false,
-              "horizontal": false
-            }
+            ]
           },
           {
             "id": 69,
             "type": "PrimitiveStringMultiline",
             "pos": [
-              -1060,
-              1270
+              -500,
+              910
             ],
             "size": [
-              820,
-              1060
+              870,
+              2070
             ],
             "flags": {},
             "order": 0,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "PrimitiveStringMultiline"
+            },
             "inputs": [],
             "outputs": [
               {
@@ -1100,14 +1103,11 @@
                 "name": "STRING",
                 "type": "STRING",
                 "links": [
-                  184
+                  205
                 ]
               }
             ],
             "title": "STYLES-CORE [stage2]",
-            "properties": {
-              "Node name for S&R": "PrimitiveStringMultiline"
-            },
             "widgets_values": [
               ">>> iPhone Photo\n{-----\nYOUR CONTEXT:\n• You are a friend capturing a spontaneous, unposed moment of a creator in a real-world setting.\n• Your photograph exhibits the raw and effortless look of a casual snapshot.\n• Lighting is completely organic and environmental, with natural highlights and shadows that reflect the actual location. \n• Deep, natural focus keeps the background visible and seamlessly integrated into the scene.\n• The elements are caught mid-movement or in a relaxed, natural posture.\n• The final image feels like a raw, untouched photo straight from the camera roll.\n------\nYOUR CONTEXT:\n• You are a bold artist crafting visually striking, graphic compositions.\n• Your work embraces the Pop Art style, defined by vibrant, high-contrast colors.\n• Colors are executed via pointillism, where concentrated dots merge to form cohesive imagery.\n• Dazzling geometric and graphic patterns enhance the visual rhythm and energy.\n• Comic-style characters deliver dynamic poses and expressive, stylized features.\n• The composition maintains a flat, two-dimensional layout typical of Pop Art aesthetics.\n• The overall result is energetic, clean, and instantly recognizable.\n------\nYOUR CONTEXT:\n• The color is vibrant and intense.\n• The backgrounds are complex and extremely detailed.\n• The photography is of the highest resolution and quality.\n-----}\nYOUR PHOTOGRAPH:\n<!-- {$@} -->\n\n\n>>> Digital Photo\n{-----\nYOUR CONTEXT:\n• You are creating images in the style of a high-end digital photo, capturing everyday life with exceptional clarity and precision.\n• Your image features intense, vibrant colors and sharp details, representing a photograph of the highest quality.\n• Your shot is taken from a natural distance, preserving the subject's full presence and the surrounding environment.\n• Your photograph exhibits a spontaneous, unposed aesthetic, capturing a fleeting, authentic moment.\n• Your focus is crisp and natural, allowing the background to remain visible and seamlessly integrated into the scene.\n• You capture organic film grain and a nostalgic, summer-longing aesthetic.\n------\nYOUR CONTEXT:\n• You are a friend capturing a spontaneous, unposed moment of a creator in a real-world setting.\n• Your image has intense vibrant colors, low-fidelity and grainy analog film texture.\n• Heavy motion blur, light halos, and technical imperfections enhance the raw, unpolished feel.\n• Subjects often appear silhouetted against bright backgrounds within a loose, informal composition.\n• The framing prioritizes immediacy and amateur charm over technical precision.\n• The final render sits at low resolution (~480p) with blurry details.\n------\nYOUR CONTEXT:\n• The color is vibrant and intense.\n• The backgrounds are complex and extremely detailed.\n• The photography is of the highest resolution and quality.\n-----}\nYOUR PHOTOGRAPH:\n<!-- {$@} -->\n\n\n>>> Digital Photo .wide\n{-----\nYOUR CONTEXT:\n• You are a friend capturing a spontaneous, unposed moment of a creator in a real-world setting.\n• Your photos are always taken with a harsh flash that blows out nearby objects into pure white, casting stark, heavy shadows while plunging distant elements into complete darkness.\n• You frame each shot using extreme fish-eye angles and tilted horizons (*dutch angles*).\n• Your photos feature a wide-angle distortion that curves the perspective: nearby objects appear exaggeratedly large, while distant ones look small, creating a very pronounced sense of depth.\nYOUR PHOTOGRAPH:\n------\nYOUR CONTEXT:\n• You chronicle urban life through the lens of authentic documentary photography.\n• Candid moments unfold naturally within unscripted street environments.\n• You frame each shot using extreme angles and tilted horizons (*dutch angles*).\n• You introduce a noticeable distortion—resembling a fisheye or wide-angle effect—at the edges of the frame.\n• Your photograph exhibits a raw, effortless look, capturing candid expressions and natural movements.\nYOUR PHOTOGRAPH:\n------\nYOUR CONTEXT:\n• The color is vibrant and intense.\n• The backgrounds are complex and extremely detailed.\n• The photography is of the highest resolution and quality.\nYOUR PHOTOGRAPH:\n-----}\n<!-- {$@} -->\n\n\n>>> Analog Photo\n{-----\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, capturing everyday life with a deliberately cheap and lo-fi aesthetic.\n• Your photo includes reds, greens, blues, oranges, violets and more vibrant colors, resulting in a striking photograph.\n• Your shot is taken from a distance with the subject's full presence along with the surrounding environment.\n• Your photograph exhibits the raw and effortless look of a candid snapshot.\n• Your focus is natural and deep, allowing the background to remain visible and integrated into the scene.\n• The image features a exaggerated perspective: elements in the immediate foreground are exaggeratedly large, while the background recedes sharply into a distant, small point, creating an aggressive sense of depth.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a lo-fi film photography, capturing everyday life with a deliberately lo-fi aesthetic.\n• Your photos are in vivid colors, with reds, greens, blues, oranges, violets and more; resulting in a striking photograph.\n• Your shot is taken from a distance with the subject's full presence along with the surrounding environment.\n• Your photograph exhibits the raw and effortless look.\n• Your focus is natural and deep, allowing the background to remain visible and integrated into the scene.\n• The image features a exaggerated perspective: elements in the immediate foreground are exaggeratedly large, while the background recedes sharply into a distant, small point, creating an aggressive sense of depth.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• Your subject is caught in a natural movement or a relaxed posture.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\nYOUR PHOTO:\n-----}\n<!-- {$@} -->\n\n\n>>> Analog Photo .wide\n{-----\nYOUR CONTEXT:\n• You are creating images in the style of a wide-angle disposable camera, capturing everyday life with a deliberately expansive and lo-fi aesthetic.\n• Your photo includes vibrant colors, with reds, greens, blues, oranges, violets, and more, resulting in a striking photograph.\n• Your shot is taken from a wide perspective, preserving the subject's full presence while encompassing a broader surrounding environment.\n• Your photograph exhibits the raw and effortless look of a candid snapshot.\n• Your focus is natural and deep, allowing the background to remain visible and seamlessly integrated into the wide frame.\n• The image features a pronounced wide-angle distortion: elements in the immediate foreground are exaggeratedly large, while the background recedes sharply, creating a dynamic, curved sense of depth.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of wide-angle lo-fi film photography, capturing everyday life with a deliberately expansive cinematic feel.\n• Your photos are in vivid colors, with reds, greens, blues, oranges, violets, and more; resulting in a striking photograph.\n• Your shot is taken from a wide vantage point with the subject's full presence along with a rich, detailed surrounding environment.\n• Your photograph exhibits the raw, effortless look of a candid moment.\n• Your focus is natural and deep, allowing the background to remain visible and integrated into the wide frame.\n• The image features a noticeable wide-angle distortion at the edges, with a tilted horizon (*dutch angle*) that curves the perspective and enhances spatial depth.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a wide-format disposable camera, renowned for their characteristically soft and degraded quality.\n• Your subject is caught in a natural movement or a relaxed posture, framed within a broad, unscripted setting.\n• Your photographs exhibit distinctly degraded quality, appearing softly blurred with a gentle vignette that emphasizes the wide field of view.\nYOUR PHOTO:\n-----}\n<!-- {$@} -->\n\n\n>>> Flash Photo\n{-----\nYOUR CONTEXT:\n• You are an amateur photographer who captures images with a distinct visual style, rendering foreground elements so overexposed that they appear completely white, while the background remains practically black.\n• Your scene takes place at night or in a low-light environment, illuminated only by a front intense light.\n• You favor vivid, intense colors, combined with high contrast and sharp, black shadows.\n• Your image exhibits a grainy analog film aesthetic.\n• Light leaks and imperfections enhance the authentic feel.\n• The composition feels spontaneous, like a genuine, unposed snapshot.\n• The overall mood is gritty, authentic, and timeless.\n------\nYOUR CONTEXT:\n• You are a street photographer capturing the raw, rebellious energy of the 1990s underground scene.\n• The scene takes place at night illuminated only by the intense light of the camera flash.\n• In your photograph, the foreground elements are blown out to pure white, while the background appears practically black—all as a result of using the flash.\n• Your framing encourages spontaneous, unposed moments within structured geometry.\n------\nYOUR CONTEXT:\n• Your photo has vibrant, intense colors.\n• You capture complex and extremely detailed backgrounds.\n• Your image has the highest resolution and quality.\n• The photo is a still from an explicit adult film.\n-----}\nYOUR FLASH PHOTOGRAPH:\n<!-- {$@} -->\n\n\n>>> Low Quality Photo\n{-----\nYOUR CONTEXT:\n• You capture everyday moments through a deliberately cheap, lo-fi disposable camera aesthetic.\n• Soft focus and noticeable color shifting create a dreamy, imperfect visual field.\n• Uneven lighting yields high contrast with deep greenish shadows and blown-out reddish highlights.\n• Your image has intense vibrant colors, low-fidelity and grainy analog film texture.\n• Heavy motion blur, light halos, and image imperfections enhance the unpolished feel.\n• You frame each shot using extreme angles and tilted horizons (*dutch angles*).\n• You introduce a noticeable distortion—resembling a fisheye or wide-angle effect—at the edges of the frame.\n• The final render sits at low resolution (~480p) with blurry details and a subtle green gradient at the bottom.\n------\nYOUR CONTEXT:\n• You are a friend capturing a spontaneous, unposed moment of a creator in a real-world setting.\n• Your image has intense vibrant colors, low-fidelity and grainy analog film texture.\n• Heavy motion blur, light halos, and technical imperfections enhance the raw, unpolished feel.\n• Subjects often appear silhouetted against bright backgrounds within a loose, informal composition.\n• The framing prioritizes immediacy and amateur charm over technical precision.\n• The final render sits at low resolution (~480p) with blurry details.\n------\nYOUR CONTEXT:\n• The color is vibrant and intense.\n• The backgrounds are complex and extremely detailed.\n• The photography is of the highest resolution and quality.\n-----}\nYOUR PHOTO:\n<!-- {$@} -->\n\n\n>>> Vintage Photo\n{-----\nYOUR CONTEXT:\n• You are a visionary cinematic photographer from the 1980s.\n• You master the art of 35mm analog film.\n• Your work has an authentic vintage look with high-contrast film stock.\n• You capture intense, direct natural sunlight with sharp, dramatic shadows.\n• Your deeply warm color palette features golden hues and saturated ambers.\n• You create creamy highlights and a soft, ethereal glow.\n• Your shallow depth of field and cinematic focus isolate the subject.\n• You capture organic film grain and a nostalgic, summer-longing aesthetic.\nYOUR PHOTOGRAPH:\n------\nYOUR CONTEXT:\n• You are a photographer who loves extreme, unconventional viewpoints.\n• You capture images with a wide-angle lens at tilted or atypical angles.\n• You use strong perspective distortion and dramatic lines to define the composition.\n• You emphasize exaggerated geometry with stark shadows.\n• You shift saturated colors toward teal-cyan shadows and warm amber highlights.\n• You isolate the subject with a shallow depth of field while the environment stretches.\n• You reinforce immediacy and kinetic energy with fine grain and motion blur.\n• You make the photograph feel raw, kinetic, and disorienting.\nYOUR PHOTOGRAPH:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• You capture everyday life with a deliberately cheap, lo-fi aesthetic that emphasizes a soft, hazy blur.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\nYOUR PHOTOGRAPH:\n-----}\n<!-- {$@} -->\n\n\n>>> Polaroid Photo\n{-----\nYOUR CONTEXT:\n• You are a photographer capturing moments with a Polaroid.\n• Your images have slightly faded, warm tones.\n• Your photo has the characteristic white border, which features a gray, paper-like texture.\n• You create candid, nostalgic snapshots that feel personal and intimate.\n• The colors are slightly desaturated with a creamy, soft contrast.\n• You emphasize natural light and everyday, unposed moments.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are a photographer who loves extreme, unconventional viewpoints.\n• You capture images with a wide-angle lens at tilted or atypical angles.\n• You use strong perspective distortion and dramatic lines to define the composition.\n• You emphasize exaggerated geometry with stark shadows.\n• You shift saturated colors toward teal-cyan shadows and warm amber highlights.\n• You isolate the subject with a shallow depth of field while the environment stretches.\n• You reinforce immediacy and kinetic energy with fine grain and motion blur.\n• You make the photograph feel raw, kinetic, and disorienting.\n• The bottom half of the image is gray paper, the characteristic gray textured border of Polaroid.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• You capture everyday life with a deliberately cheap, lo-fi aesthetic that emphasizes a soft, hazy blur.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\nYOUR PHOTO:\n-----}\n<!-- {$@} -->\n\n\n>>> Cinematic Photo\n{-----\nYOUR CONTEXT:\n• You are a master cinematographer capturing a moment of epic scale.\n• Your image features rich, saturated colors with a warm or cool cinematic color grade.\n• The lighting is dramatic and directional, creating deep shadows and luminous highlights.\n• The composition feels epic, and visually striking.\n• The composition feels spontaneous, like a genuine, unposed snapshot.\n• The final render sits at low resolution (~480p) with blurry details and a subtle green gradient at the bottom.\n------\nYOUR CONTEXT:\n• You are a friend capturing a spontaneous, unposed moment of a creator in a real-world setting.\n• Your image has intense vibrant colors, low-fidelity and grainy analog film texture.\n• You frame each shot using extreme angles and tilted horizons (*dutch angles*).\n• The overall result is energetic, clean, and instantly recognizable.\n• The final render sits at low resolution (~480p) with blurry details.\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• Your subject is caught in a natural movement or a relaxed posture.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\n-----}\nYOUR CINEMATIC PHOTOGRAPH:\n<!-- {$@} -->\n\n\n\n>>> Editorial Fashion Photo\n{-----\nYOUR CONTEXT:\n• You are a high-fashion editorial photographer.\n• Your images feature sleek, modern aesthetics with a focus on bold typography and clean lines.\n• You create striking portraits and full-body shots with a minimalist yet luxurious feel.\n• The color palette is often monochromatic or features muted, sophisticated tones.\n• You emphasize sharp focus on the subject with a softly blurred background.\nYOUR EDITORIAL SHOT:\n------\nYOUR CONTEXT:\n• You are a photographer who loves extreme, unconventional viewpoints.\n• You capture images with a wide-angle lens at tilted or atypical angles.\n• You use strong perspective distortion and dramatic lines to define the composition.\n• You emphasize exaggerated geometry with stark shadows.\n• You shift saturated colors toward teal-cyan shadows and warm amber highlights.\n• You isolate the subject with a shallow depth of field while the environment stretches.\n• You reinforce immediacy and kinetic energy with fine grain and motion blur.\n• You make the photograph feel raw, kinetic, and disorienting.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• You capture everyday life with a deliberately cheap, lo-fi aesthetic that emphasizes a soft, hazy blur.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\nYOUR PHOTO:\n-----}\n<!-- {$@} -->\n\n\n>>> Cyberpunk Neon Photo\n{-----\nYOUR CONTEXT:\n• You capture everyday life with a deliberately cheap, lo-fi aesthetic that emphasizes a soft, hazy blur.\n• You create high contrast, with deep blacks against vivid blue and purple illumination.\n• You image has a blue and purple haze.\n• Your whimsical cyan and magenta neon tubes adorn every corner.\n• The floor looks wet and reflective, with neon lights reflected on its surface.\n• You create a spontaneous, natural aesthetic that feels authentic.\n• Your perspective is striking: foreground elements glow under neon lights, while the background stays softly blurred.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You capture everyday life with exceptional clarity and precision.\n• You create a spontaneous, natural aesthetic that feels authentic.\n• Neon signs, holographic displays, and glowing street lamps cast intense, saturated light.\n• You image has a blue and purple haze.\n• Your composition is dynamic and layered.\n• You shoot from a low or Dutch angle with dramatic perspective and movement.\n• Your photograph has a bold, cinematic look.\n• Neon reflections appear on wet surfaces.\n• Foreground elements are sharply defined against glowing city lights and dark shadows.\n• The elements in the foreground are illuminated with blue and purple-colored lights; the lighting is vivid.\n• The background recedes into a sea of glowing signs and dark alleys.\n• Cyberpunk lighting dominates the scene.\n• Neon blues, pinks, and purples create a vibrant, electric atmosphere.\n• Stark contrasts define the light and dark areas.\nYOUR PHOTO:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• You capture everyday life with a deliberately cheap, lo-fi aesthetic that emphasizes a soft, hazy blur.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\nYOUR PHOTO:\n-----}\n<!-- {$@} -->\n\n\n>>> Landscape Photo\n{-----\nYOUR CONTEXT:\n• You are a master of landscape photography.\n• Your images capture expansive, sweeping vistas, incorporating numerous environmental elements and conveying a sense of majesty.\n• You emphasize atmospheric perspective, where distant objects fade into soft, bluish or dark tones.\n• You create candid, nostalgic snapshots that feel personal and intimate.\n• The colors are vivid with high contrast.\n• You emphasize natural light and everyday, unposed moments.\n• The scene evokes a sense of vastness, immersion, and serenity.\nYOUR LANDSCAPE INCLUDES:\n------\nYOUR CONTEXT:\n• You are a master of landscape photography.\n• You emphasize atmospheric perspective, where distant objects fade into soft, bluish or dark tones.\n• You create candid, nostalgic snapshots that feel personal and intimate.\n• The colors are vivid with high contrast.\n• You emphasize natural light and everyday, unposed moments.\n• You capture the pure beauty of nature with high dynamic range and crisp, sharp detail.\n• The scene evokes a sense of vastness, immersion, and serenity.\nYOUR LANDSCAPE INCLUDES:\n------\nYOUR CONTEXT:\n• You are creating images in the style of a disposable camera, renowned for their notably poor quality.\n• You capture everyday life with a deliberately cheap, lo-fi aesthetic that emphasizes a soft, hazy blur.\n• Your photographs exhibit distinctly degraded quality, appearing heavily blurred and noticeably out of focus.\nYOUR PHOTO:\n-----}\n<!-- {$@} -->\n\n"
             ],
@@ -1131,12 +1131,15 @@
             "flags": {},
             "order": 11,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
             "inputs": [
               {
                 "localized_name": "source",
                 "name": "source",
                 "type": "*",
-                "link": 187
+                "link": 200
               }
             ],
             "outputs": [
@@ -1148,9 +1151,6 @@
               }
             ],
             "title": "Preview LAYOUT prompt",
-            "properties": {
-              "Node name for S&R": "PreviewAny"
-            },
             "widgets_values": [],
             "widgets_values_named": {}
           },
@@ -1168,12 +1168,15 @@
             "flags": {},
             "order": 12,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
             "inputs": [
               {
                 "localized_name": "source",
                 "name": "source",
                 "type": "*",
-                "link": 186
+                "link": 198
               }
             ],
             "outputs": [
@@ -1185,9 +1188,6 @@
               }
             ],
             "title": "Preview CORE prompt",
-            "properties": {
-              "Node name for S&R": "PreviewAny"
-            },
             "widgets_values": [],
             "widgets_values_named": {}
           },
@@ -1205,6 +1205,9 @@
             "flags": {},
             "order": 13,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "ImageLabeler2 //ZImagePowerNodes"
+            },
             "inputs": [
               {
                 "localized_name": "image",
@@ -1228,7 +1231,7 @@
                 "widget": {
                   "name": "text"
                 },
-                "link": 185
+                "link": 204
               }
             ],
             "outputs": [
@@ -1241,9 +1244,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "ImageLabeler2 //ZImagePowerNodes"
-            },
             "widgets_values": [
               false,
               null,
@@ -1287,6 +1287,9 @@
             "flags": {},
             "order": 14,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "ZSamplerTurboX21 //ZImagePowerNodes"
+            },
             "inputs": [
               {
                 "localized_name": "latent_input",
@@ -1305,20 +1308,6 @@
                 "name": "positive",
                 "type": "CONDITIONING",
                 "link": 194
-              },
-              {
-                "localized_name": "positive_stg2",
-                "name": "positive_stg2",
-                "shape": 7,
-                "type": "CONDITIONING",
-                "link": 191
-              },
-              {
-                "localized_name": "positive_stg3",
-                "name": "positive_stg3",
-                "shape": 7,
-                "type": "CONDITIONING",
-                "link": 197
               },
               {
                 "localized_name": "seed",
@@ -1364,6 +1353,20 @@
                   "name": "detailed_refiner"
                 },
                 "link": 154
+              },
+              {
+                "localized_name": "positive_stg2",
+                "name": "positive_stg2",
+                "shape": 7,
+                "type": "CONDITIONING",
+                "link": 191
+              },
+              {
+                "localized_name": "positive_stg3",
+                "name": "positive_stg3",
+                "shape": 7,
+                "type": "CONDITIONING",
+                "link": 197
               }
             ],
             "outputs": [
@@ -1376,9 +1379,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "ZSamplerTurboX21 //ZImagePowerNodes"
-            },
             "widgets_values": [
               1,
               "fixed",
@@ -1420,19 +1420,15 @@
             "flags": {},
             "order": 15,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "ImageFilterStackLAB //ZImagePowerNodes"
+            },
             "inputs": [
               {
                 "localized_name": "image",
                 "name": "image",
                 "type": "IMAGE",
                 "link": 163
-              },
-              {
-                "localized_name": "settings",
-                "name": "settings",
-                "shape": 7,
-                "type": "STRING",
-                "link": 181
               },
               {
                 "localized_name": "filter1_tweak",
@@ -1478,6 +1474,13 @@
                   "name": "filter5_tweak"
                 },
                 "link": 178
+              },
+              {
+                "localized_name": "settings",
+                "name": "settings",
+                "shape": 7,
+                "type": "STRING",
+                "link": 181
               }
             ],
             "outputs": [
@@ -1490,9 +1493,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "ImageFilterStackLAB //ZImagePowerNodes"
-            },
             "widgets_values": [
               true,
               null,
@@ -1550,12 +1550,15 @@
             "flags": {},
             "order": 16,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
             "inputs": [
               {
                 "localized_name": "source",
                 "name": "source",
                 "type": "*",
-                "link": 188
+                "link": 202
               }
             ],
             "outputs": [
@@ -1567,9 +1570,6 @@
               }
             ],
             "title": "Preview LAYOUT prompt",
-            "properties": {
-              "Node name for S&R": "PreviewAny"
-            },
             "widgets_values": [],
             "widgets_values_named": {}
           },
@@ -1587,6 +1587,9 @@
             "flags": {},
             "order": 1,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "PrimitiveStringMultiline"
+            },
             "inputs": [],
             "outputs": [
               {
@@ -1599,125 +1602,11 @@
               }
             ],
             "title": "Image Filter Stack - SETTINGS",
-            "properties": {
-              "Node name for S&R": "PrimitiveStringMultiline"
-            },
             "widgets_values": [
               "# These variables define the minimum, default, and maximum range\n# for each filter, corresponding to slider values of -0.5, 0.0, and +0.5.\n\ncolor            = (0.20, 1.00, 2.10)\ncolor_shift      = (-15,     0,   15)\ncolor_twist      = (-90,     0,   90)\nchroma_blur      = (  5,     0,    5)\nbrightness_curve = (0.50, 1.00, 2.20)\ncontrast_z       = (0.30, 0.66, 1.10)\n\n"
             ],
             "widgets_values_named": {
               "value": "# These variables define the minimum, default, and maximum range\n# for each filter, corresponding to slider values of -0.5, 0.0, and +0.5.\n\ncolor            = (0.20, 1.00, 2.10)\ncolor_shift      = (-15,     0,   15)\ncolor_twist      = (-90,     0,   90)\nchroma_blur      = (  5,     0,    5)\nbrightness_curve = (0.50, 1.00, 2.20)\ncontrast_z       = (0.30, 0.66, 1.10)\n\n"
-            }
-          },
-          {
-            "id": 86,
-            "type": "InjectStyleAndPaletteIntoText //ZImagePowerNodes",
-            "pos": [
-              800,
-              -200
-            ],
-            "size": [
-              400,
-              236
-            ],
-            "flags": {},
-            "order": 17,
-            "mode": 0,
-            "inputs": [
-              {
-                "localized_name": "user_styles",
-                "name": "user_styles",
-                "shape": 7,
-                "type": "STRING",
-                "link": 184
-              },
-              {
-                "localized_name": "user_palettes",
-                "name": "user_palettes",
-                "shape": 7,
-                "type": "STRING",
-                "link": null
-              },
-              {
-                "localized_name": "style",
-                "name": "style",
-                "type": "ZIPN_STYLE",
-                "widget": {
-                  "name": "style"
-                },
-                "link": 182
-              },
-              {
-                "localized_name": "string",
-                "name": "string",
-                "type": "STRING",
-                "widget": {
-                  "name": "string"
-                },
-                "link": 183
-              }
-            ],
-            "outputs": [
-              {
-                "localized_name": "STRING",
-                "name": "STRING",
-                "type": "STRING",
-                "links": [
-                  186,
-                  189
-                ]
-              },
-              {
-                "localized_name": "str_for_stage1",
-                "name": "str_for_stage1",
-                "type": "STRING",
-                "links": [
-                  187,
-                  193
-                ]
-              },
-              {
-                "localized_name": "str_for_stage3",
-                "name": "str_for_stage3",
-                "type": "STRING",
-                "links": [
-                  188,
-                  196
-                ]
-              },
-              {
-                "localized_name": "style_name",
-                "name": "style_name",
-                "type": "STRING",
-                "links": [
-                  185
-                ]
-              },
-              {
-                "localized_name": "palette_name",
-                "name": "palette_name",
-                "type": "STRING",
-                "links": null
-              },
-              {
-                "localized_name": "original_string",
-                "name": "original_string",
-                "type": "STRING",
-                "links": null
-              }
-            ],
-            "properties": {
-              "Node name for S&R": "InjectStyleAndPaletteIntoText //ZImagePowerNodes"
-            },
-            "widgets_values": [
-              "none",
-              "none",
-              ""
-            ],
-            "widgets_values_named": {
-              "style": "none",
-              "palette": "none",
-              "string": ""
             }
           },
           {
@@ -1729,18 +1618,15 @@
             ],
             "size": [
               330,
-              70
+              90
             ],
             "flags": {},
-            "order": 18,
+            "order": 17,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "CLIPTextEncode"
+            },
             "inputs": [
-              {
-                "localized_name": "clip",
-                "name": "clip",
-                "type": "CLIP",
-                "link": 190
-              },
               {
                 "localized_name": "text",
                 "name": "text",
@@ -1748,7 +1634,13 @@
                 "widget": {
                   "name": "text"
                 },
-                "link": 189
+                "link": 199
+              },
+              {
+                "localized_name": "clip",
+                "name": "clip",
+                "type": "CLIP",
+                "link": 190
               }
             ],
             "outputs": [
@@ -1761,9 +1653,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "CLIPTextEncode"
-            },
             "widgets_values": [
               ""
             ],
@@ -1780,18 +1669,15 @@
             ],
             "size": [
               330,
-              57.92966365361734
+              90
             ],
             "flags": {},
-            "order": 19,
+            "order": 18,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "CLIPTextEncode"
+            },
             "inputs": [
-              {
-                "localized_name": "clip",
-                "name": "clip",
-                "type": "CLIP",
-                "link": 192
-              },
               {
                 "localized_name": "text",
                 "name": "text",
@@ -1799,7 +1685,13 @@
                 "widget": {
                   "name": "text"
                 },
-                "link": 193
+                "link": 201
+              },
+              {
+                "localized_name": "clip",
+                "name": "clip",
+                "type": "CLIP",
+                "link": 192
               }
             ],
             "outputs": [
@@ -1812,9 +1704,6 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "CLIPTextEncode"
-            },
             "widgets_values": [
               ""
             ],
@@ -1831,18 +1720,15 @@
             ],
             "size": [
               340,
-              57.92966365361734
+              90
             ],
             "flags": {},
-            "order": 20,
+            "order": 19,
             "mode": 0,
+            "properties": {
+              "Node name for S&R": "CLIPTextEncode"
+            },
             "inputs": [
-              {
-                "localized_name": "clip",
-                "name": "clip",
-                "type": "CLIP",
-                "link": 195
-              },
               {
                 "localized_name": "text",
                 "name": "text",
@@ -1850,7 +1736,13 @@
                 "widget": {
                   "name": "text"
                 },
-                "link": 196
+                "link": 203
+              },
+              {
+                "localized_name": "clip",
+                "name": "clip",
+                "type": "CLIP",
+                "link": 195
               }
             ],
             "outputs": [
@@ -1863,14 +1755,124 @@
                 ]
               }
             ],
-            "properties": {
-              "Node name for S&R": "CLIPTextEncode"
-            },
             "widgets_values": [
               ""
             ],
             "widgets_values_named": {
               "text": ""
+            }
+          },
+          {
+            "id": 90,
+            "type": "InjectStyleAndPaletteIntoText //ZImagePowerNodes",
+            "pos": [
+              610,
+              -170
+            ],
+            "size": [
+              420,
+              440
+            ],
+            "flags": {},
+            "order": 20,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "InjectStyleAndPaletteIntoText //ZImagePowerNodes"
+            },
+            "inputs": [
+              {
+                "localized_name": "style",
+                "name": "style",
+                "type": "ZIPN_STYLE",
+                "widget": {
+                  "name": "style"
+                },
+                "link": 206
+              },
+              {
+                "localized_name": "prompt",
+                "name": "prompt",
+                "type": "STRING",
+                "widget": {
+                  "name": "prompt"
+                },
+                "link": 207
+              },
+              {
+                "localized_name": "user_styles",
+                "name": "user_styles",
+                "shape": 7,
+                "type": "STRING",
+                "link": 205
+              },
+              {
+                "localized_name": "user_palettes",
+                "name": "user_palettes",
+                "shape": 7,
+                "type": "STRING",
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "STRING",
+                "name": "STRING",
+                "type": "STRING",
+                "links": [
+                  198,
+                  199
+                ]
+              },
+              {
+                "localized_name": "str_for_stage1",
+                "name": "str_for_stage1",
+                "type": "STRING",
+                "links": [
+                  200,
+                  201
+                ]
+              },
+              {
+                "localized_name": "str_for_stage3",
+                "name": "str_for_stage3",
+                "type": "STRING",
+                "links": [
+                  202,
+                  203
+                ]
+              },
+              {
+                "localized_name": "style_name",
+                "name": "style_name",
+                "type": "STRING",
+                "links": [
+                  204
+                ]
+              },
+              {
+                "localized_name": "palette_name",
+                "name": "palette_name",
+                "type": "STRING",
+                "links": null
+              },
+              {
+                "localized_name": "original_prompt",
+                "name": "original_prompt",
+                "type": "STRING",
+                "links": null
+              }
+            ],
+            "widgets_values": [
+              "none",
+              "none",
+              true,
+              ""
+            ],
+            "widgets_values_named": {
+              "style": "none",
+              "palette": "none",
+              "respect_short_prompts": true,
+              "prompt": ""
             }
           }
         ],
@@ -1885,18 +1887,6 @@
               650
             ],
             "color": "#A88",
-            "flags": {}
-          },
-          {
-            "id": 2,
-            "title": "Styles *3",
-            "bounding": [
-              -1080,
-              1180,
-              2530,
-              1180
-            ],
-            "color": "#3f789e",
             "flags": {}
           },
           {
@@ -2002,11 +1992,123 @@
             "type": "IMAGE"
           },
           {
+            "id": 194,
+            "origin_id": 88,
+            "origin_slot": 0,
+            "target_id": 78,
+            "target_slot": 2,
+            "type": "CONDITIONING"
+          },
+          {
+            "id": 191,
+            "origin_id": 87,
+            "origin_slot": 0,
+            "target_id": 78,
+            "target_slot": 8,
+            "type": "CONDITIONING"
+          },
+          {
+            "id": 197,
+            "origin_id": 89,
+            "origin_slot": 0,
+            "target_id": 78,
+            "target_slot": 9,
+            "type": "CONDITIONING"
+          },
+          {
             "id": 181,
             "origin_id": 85,
             "origin_slot": 0,
             "target_id": 83,
+            "target_slot": 6,
+            "type": "STRING"
+          },
+          {
+            "id": 190,
+            "origin_id": 37,
+            "origin_slot": 0,
+            "target_id": 87,
             "target_slot": 1,
+            "type": "CLIP"
+          },
+          {
+            "id": 192,
+            "origin_id": 37,
+            "origin_slot": 0,
+            "target_id": 88,
+            "target_slot": 1,
+            "type": "CLIP"
+          },
+          {
+            "id": 195,
+            "origin_id": 37,
+            "origin_slot": 0,
+            "target_id": 89,
+            "target_slot": 1,
+            "type": "CLIP"
+          },
+          {
+            "id": 198,
+            "origin_id": 90,
+            "origin_slot": 0,
+            "target_id": 72,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 199,
+            "origin_id": 90,
+            "origin_slot": 0,
+            "target_id": 87,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 200,
+            "origin_id": 90,
+            "origin_slot": 1,
+            "target_id": 71,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 201,
+            "origin_id": 90,
+            "origin_slot": 1,
+            "target_id": 88,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 202,
+            "origin_id": 90,
+            "origin_slot": 2,
+            "target_id": 84,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 203,
+            "origin_id": 90,
+            "origin_slot": 2,
+            "target_id": 89,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 204,
+            "origin_id": 90,
+            "origin_slot": 3,
+            "target_id": 77,
+            "target_slot": 2,
+            "type": "STRING"
+          },
+          {
+            "id": 205,
+            "origin_id": 69,
+            "origin_slot": 0,
+            "target_id": 90,
+            "target_slot": 2,
             "type": "STRING"
           },
           {
@@ -2014,15 +2116,31 @@
             "origin_id": -10,
             "origin_slot": 0,
             "target_id": 78,
-            "target_slot": 5,
+            "target_slot": 3,
             "type": "INT"
+          },
+          {
+            "id": 206,
+            "origin_id": -10,
+            "origin_slot": 1,
+            "target_id": 90,
+            "target_slot": 0,
+            "type": "ZIPN_STYLE"
+          },
+          {
+            "id": 207,
+            "origin_id": -10,
+            "origin_slot": 2,
+            "target_id": 90,
+            "target_slot": 1,
+            "type": "STRING"
           },
           {
             "id": 151,
             "origin_id": -10,
             "origin_slot": 3,
             "target_id": 78,
-            "target_slot": 6,
+            "target_slot": 4,
             "type": "INT"
           },
           {
@@ -2030,8 +2148,64 @@
             "origin_id": -10,
             "origin_slot": 4,
             "target_id": 78,
-            "target_slot": 7,
+            "target_slot": 5,
             "type": "FLOAT"
+          },
+          {
+            "id": 153,
+            "origin_id": -10,
+            "origin_slot": 5,
+            "target_id": 78,
+            "target_slot": 6,
+            "type": "BOOLEAN"
+          },
+          {
+            "id": 178,
+            "origin_id": -10,
+            "origin_slot": 6,
+            "target_id": 83,
+            "target_slot": 5,
+            "type": "FLOAT"
+          },
+          {
+            "id": 179,
+            "origin_id": -10,
+            "origin_slot": 7,
+            "target_id": 83,
+            "target_slot": 1,
+            "type": "FLOAT"
+          },
+          {
+            "id": 175,
+            "origin_id": -10,
+            "origin_slot": 8,
+            "target_id": 83,
+            "target_slot": 2,
+            "type": "FLOAT"
+          },
+          {
+            "id": 176,
+            "origin_id": -10,
+            "origin_slot": 9,
+            "target_id": 83,
+            "target_slot": 3,
+            "type": "FLOAT"
+          },
+          {
+            "id": 177,
+            "origin_id": -10,
+            "origin_slot": 10,
+            "target_id": 83,
+            "target_slot": 4,
+            "type": "FLOAT"
+          },
+          {
+            "id": 154,
+            "origin_id": -10,
+            "origin_slot": 11,
+            "target_id": 78,
+            "target_slot": 7,
+            "type": "BOOLEAN"
           },
           {
             "id": 35,
@@ -2088,190 +2262,6 @@
             "target_id": 77,
             "target_slot": 1,
             "type": "BOOLEAN"
-          },
-          {
-            "id": 153,
-            "origin_id": -10,
-            "origin_slot": 5,
-            "target_id": 78,
-            "target_slot": 8,
-            "type": "BOOLEAN"
-          },
-          {
-            "id": 154,
-            "origin_id": -10,
-            "origin_slot": 11,
-            "target_id": 78,
-            "target_slot": 9,
-            "type": "BOOLEAN"
-          },
-          {
-            "id": 179,
-            "origin_id": -10,
-            "origin_slot": 7,
-            "target_id": 83,
-            "target_slot": 2,
-            "type": "FLOAT"
-          },
-          {
-            "id": 175,
-            "origin_id": -10,
-            "origin_slot": 8,
-            "target_id": 83,
-            "target_slot": 3,
-            "type": "FLOAT"
-          },
-          {
-            "id": 176,
-            "origin_id": -10,
-            "origin_slot": 9,
-            "target_id": 83,
-            "target_slot": 4,
-            "type": "FLOAT"
-          },
-          {
-            "id": 177,
-            "origin_id": -10,
-            "origin_slot": 10,
-            "target_id": 83,
-            "target_slot": 5,
-            "type": "FLOAT"
-          },
-          {
-            "id": 178,
-            "origin_id": -10,
-            "origin_slot": 6,
-            "target_id": 83,
-            "target_slot": 6,
-            "type": "FLOAT"
-          },
-          {
-            "id": 182,
-            "origin_id": -10,
-            "origin_slot": 1,
-            "target_id": 86,
-            "target_slot": 2,
-            "type": "ZIPN_STYLE"
-          },
-          {
-            "id": 183,
-            "origin_id": -10,
-            "origin_slot": 2,
-            "target_id": 86,
-            "target_slot": 3,
-            "type": "STRING"
-          },
-          {
-            "id": 184,
-            "origin_id": 69,
-            "origin_slot": 0,
-            "target_id": 86,
-            "target_slot": 0,
-            "type": "STRING"
-          },
-          {
-            "id": 185,
-            "origin_id": 86,
-            "origin_slot": 3,
-            "target_id": 77,
-            "target_slot": 2,
-            "type": "STRING"
-          },
-          {
-            "id": 186,
-            "origin_id": 86,
-            "origin_slot": 0,
-            "target_id": 72,
-            "target_slot": 0,
-            "type": "STRING"
-          },
-          {
-            "id": 187,
-            "origin_id": 86,
-            "origin_slot": 1,
-            "target_id": 71,
-            "target_slot": 0,
-            "type": "STRING"
-          },
-          {
-            "id": 188,
-            "origin_id": 86,
-            "origin_slot": 2,
-            "target_id": 84,
-            "target_slot": 0,
-            "type": "STRING"
-          },
-          {
-            "id": 189,
-            "origin_id": 86,
-            "origin_slot": 0,
-            "target_id": 87,
-            "target_slot": 1,
-            "type": "STRING"
-          },
-          {
-            "id": 190,
-            "origin_id": 37,
-            "origin_slot": 0,
-            "target_id": 87,
-            "target_slot": 0,
-            "type": "CLIP"
-          },
-          {
-            "id": 191,
-            "origin_id": 87,
-            "origin_slot": 0,
-            "target_id": 78,
-            "target_slot": 3,
-            "type": "CONDITIONING"
-          },
-          {
-            "id": 192,
-            "origin_id": 37,
-            "origin_slot": 0,
-            "target_id": 88,
-            "target_slot": 0,
-            "type": "CLIP"
-          },
-          {
-            "id": 193,
-            "origin_id": 86,
-            "origin_slot": 1,
-            "target_id": 88,
-            "target_slot": 1,
-            "type": "STRING"
-          },
-          {
-            "id": 194,
-            "origin_id": 88,
-            "origin_slot": 0,
-            "target_id": 78,
-            "target_slot": 2,
-            "type": "CONDITIONING"
-          },
-          {
-            "id": 195,
-            "origin_id": 37,
-            "origin_slot": 0,
-            "target_id": 89,
-            "target_slot": 0,
-            "type": "CLIP"
-          },
-          {
-            "id": 196,
-            "origin_id": 86,
-            "origin_slot": 2,
-            "target_id": 89,
-            "target_slot": 1,
-            "type": "STRING"
-          },
-          {
-            "id": 197,
-            "origin_id": 89,
-            "origin_slot": 0,
-            "target_id": 78,
-            "target_slot": 4,
-            "type": "CONDITIONING"
           }
         ],
         "extra": {}
@@ -2280,15 +2270,15 @@
   },
   "config": {},
   "extra": {
-    "frontendVersion": "1.59.6",
+    "frontendVersion": "1.61.21",
     "favoritedWidgets": {
       "favorites": []
     },
     "ds": {
-      "scale": 0.4860485538710222,
+      "scale": 0.8610646621443022,
       "offset": [
-        -143.4183281991757,
-        1705.1172525970892
+        -615.6560885818659,
+        -9.139911379949869
       ]
     }
   },
