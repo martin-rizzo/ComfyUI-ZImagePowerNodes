@@ -46,6 +46,9 @@ class Filter(Enum):
         CHROMA_BLUR     : Gaussian blur applied exclusively to chrominance components.
         CONTRAST_Z      : Contrast-like correction, calibrated for Z-Image models.
         BRIGHTNESS_CURVE: Brightness curve adjustment based on the initial slope at x=0.
+        BRIGHTNESS_NOISE: Gaussian noise added to the lightness channel to introduce grain.
+        BRIGHTNESS_BLUR : Gaussian blur applied exclusively to the lightness channel.
+                          Positive values blur the image; negative values sharpen it.
     """
     NONE             = "none"
     COLOR            = "color"
@@ -54,6 +57,9 @@ class Filter(Enum):
     CHROMA_BLUR      = "chroma_blur"
     CONTRAST_Z       = "contrast_z"
     BRIGHTNESS_CURVE = "brightness_curve"
+    BRIGHTNESS_NOISE = "brightness_noise"
+    BRIGHTNESS_BLUR  = "brightness_blur"
+
 
 
 class FilterRange(NamedTuple):
@@ -71,12 +77,14 @@ class FilterRange(NamedTuple):
 
 
 FILTER_RANGES: dict[Filter, FilterRange] = {
-    Filter.COLOR:            FilterRange(0.20, 1.00, 2.10),
-    Filter.COLOR_SHIFT:      FilterRange(-15,     0,   15),
-    Filter.COLOR_TWIST:      FilterRange(-90,     0,   90),
-    Filter.CHROMA_BLUR:      FilterRange(  5,     0,    5),
-    Filter.BRIGHTNESS_CURVE: FilterRange(0.50, 1.00, 2.20),
-    Filter.CONTRAST_Z:       FilterRange(0.30, 0.66, 1.10),
+    Filter.COLOR:            FilterRange( 0.200, 1.000, 2.100 ),
+    Filter.COLOR_SHIFT:      FilterRange(  -15 ,    0 ,   15  ),
+    Filter.COLOR_TWIST:      FilterRange(  -90 ,    0 ,   90  ),
+    Filter.CHROMA_BLUR:      FilterRange(    0 ,    0 ,    5  ), #< chroma_blur should be deprecated
+    Filter.CONTRAST_Z:       FilterRange( 0.300, 0.660, 1.100 ),
+    Filter.BRIGHTNESS_CURVE: FilterRange( 0.500, 1.000, 2.200 ),
+    Filter.BRIGHTNESS_NOISE: FilterRange(-0.005, 0.000, 0.005 ),
+    Filter.BRIGHTNESS_BLUR:  FilterRange(-2.500, 0.000, 2.500 ),
 }
 """Mapping of filter enums to their (min_val, default, max_val) value ranges."""
 
@@ -87,7 +95,7 @@ class ImageFilterStackLAB(io.ComfyNode):
     xTITLE         = "Image Filter Stack [LAB]"
     xDESCRIPTION   = (
         "Applies a set of image processing filters for post-generation color "
-        "correction and tone adjustment. Supports up to five simultaneous "
+        "correction and tone adjustment. Supports up to six simultaneous "
         "filtering layers that execute in sequence. Additionally includes an "
         "optional automatic contrast normalization pass. NOTE: This version of "
         "the node performs its internal operations in the LAB color space, "
@@ -106,7 +114,7 @@ class ImageFilterStackLAB(io.ComfyNode):
             category      = cls.xCATEGORY,
             node_id       = cls.xCOMFY_NODE_ID,
             is_deprecated = cls.xDEPRECATED,
-            search_aliases=["decode", "decode latent", "latent to image", "render latent"],
+            search_aliases=["filter", "color correction", "post processing", "lab", "tone", "saturation"],
             inputs=[
                 io.Image.Input    ("image"
                                   ),
@@ -186,6 +194,19 @@ class ImageFilterStackLAB(io.ComfyNode):
                                    tooltip="The fine-tuning control for the filter. "
                                            "Range is -0.5 to 0.5, with 0.0 as the ideal baseline balance. "
                                   ),
+
+                zi.Separator.Input("spacer6", mode="spacer", height=6),#===========================
+
+                io.Combo.Input    ("filter6",
+                                   options=cls.available_filters(),
+                                   tooltip="The sixth color correction filter to apply to the resulting image."
+                                  ),
+                io.Float.Input    ("filter6_tweak",
+                                   default=0.0, min=-0.5, max=0.5, step=0.1, round=0.1,
+                                   tooltip="The fine-tuning control for the filter. "
+                                           "Range is -0.5 to 0.5, with 0.0 as the ideal baseline balance. "
+                                  ),
+
             ],
             outputs=[
                 io.Image.Output(tooltip="The final filtered image."),
@@ -208,9 +229,11 @@ class ImageFilterStackLAB(io.ComfyNode):
                 filter4_tweak       : float,
                 filter5             : str,
                 filter5_tweak       : float,
+                filter6             : str,
+                filter6_tweak       : float,
                 settings            : dict[str,str] | str | None = None,
                 use_vae_device      : bool                       = True,
-                divider=None, spacer1=None, spacer2=None, spacer3=None, spacer4=None, spacer5=None
+                divider=None, spacer1=None, spacer2=None, spacer3=None, spacer4=None, spacer5=None, spacer6=None,
                 ):
         # round float values to 1 decimal place
         filter1_tweak = round(filter1_tweak, 1)
@@ -218,6 +241,7 @@ class ImageFilterStackLAB(io.ComfyNode):
         filter3_tweak = round(filter3_tweak, 1)
         filter4_tweak = round(filter4_tweak, 1)
         filter5_tweak = round(filter5_tweak, 1)
+        filter6_tweak = round(filter6_tweak, 1)
         input_device = image.device
         color_device = comfy.model_management.vae_device() if use_vae_device else input_device
         color_space  = 'rgb'
@@ -253,11 +277,12 @@ class ImageFilterStackLAB(io.ComfyNode):
         # apply filters, which may modify the color space of the images
         channels : ColorChannels | Tensor = image
         if enable_filters:
-            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter=filter1, value=filter1_tweak*2, settings=settings)
-            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter=filter2, value=filter2_tweak*2, settings=settings)
-            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter=filter3, value=filter3_tweak*2, settings=settings)
-            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter=filter4, value=filter4_tweak*2, settings=settings)
-            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter=filter5, value=filter5_tweak*2, settings=settings)
+            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter_to_apply=filter1, value=filter1_tweak*2, settings=settings)
+            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter_to_apply=filter2, value=filter2_tweak*2, settings=settings)
+            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter_to_apply=filter3, value=filter3_tweak*2, settings=settings)
+            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter_to_apply=filter4, value=filter4_tweak*2, settings=settings)
+            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter_to_apply=filter5, value=filter5_tweak*2, settings=settings)
+            channels, color_space = cls.apply_filter_to_channels(channels, color_space, filter_to_apply=filter6, value=filter6_tweak*2, settings=settings)
 
         # convert back to a single tensor in RGB color space.
         # and return to [B, H, W, C] shape, which is compatible with ComfyUI.
@@ -276,66 +301,66 @@ class ImageFilterStackLAB(io.ComfyNode):
     #__ internal functions ________________________________
 
     @staticmethod
-    def apply_filter_to_channels(channels   : Tensor | ColorChannels,
-                                 color_space: str,
-                                 filter     : str | Filter,
-                                 value      : float,
-                                 settings   : dict[str, str] | None,
+    def apply_filter_to_channels(channels        : Tensor | ColorChannels,
+                                 color_space     : str,
+                                 filter_to_apply : str | Filter,
+                                 value           : float,
+                                 settings        : dict[str, str] | None,
                                  ) -> tuple[Tensor | ColorChannels, str]:
-        if isinstance(filter,str):
-            filter = Filter(filter)
+        if isinstance(filter_to_apply,str):
+            filter_to_apply = Filter(filter_to_apply)
 
         result      = (channels, color_space)
         filter_time = _measure_time()
 
-        if filter == Filter.NONE:
+        if filter_to_apply == Filter.NONE:
             pass
 
 
-        elif filter == Filter.COLOR:
+        elif filter_to_apply == Filter.COLOR:
 
-            range = _get_filter_range("color", settings, default=FILTER_RANGES[filter])
-            saturation_factor = _bipolar_lerp(value, range.min_val, range.default, range.max_val)
+            frange = _get_filter_range("color", settings, default=FILTER_RANGES[filter_to_apply])
+            saturation_factor = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
             channels = _lab_adjust_chrominance(channels,
                             saturation_factor = saturation_factor,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
-        elif filter == Filter.COLOR_SHIFT:
+        elif filter_to_apply == Filter.COLOR_SHIFT:
 
-            range = _get_filter_range("color_shift", settings, default=FILTER_RANGES[filter])
-            hue_shift_degrees = _bipolar_lerp(value, range.min_val, range.default, range.max_val)
+            frange            = _get_filter_range("color_shift", settings, default=FILTER_RANGES[filter_to_apply])
+            hue_shift_degrees = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
             channels = _lab_adjust_chrominance(channels,
                             hue_shift_degrees = hue_shift_degrees,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
-        elif filter == Filter.COLOR_TWIST:
+        elif filter_to_apply == Filter.COLOR_TWIST:
 
-            range = _get_filter_range("color_twist", settings, default=FILTER_RANGES[filter])
-            hue_twist_degrees = _bipolar_lerp(value, range.min_val, range.default, range.max_val)
+            frange            = _get_filter_range("color_twist", settings, default=FILTER_RANGES[filter_to_apply])
+            hue_twist_degrees = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
             channels = _lab_adjust_chrominance(channels,
                             hue_twist_degrees = hue_twist_degrees,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
-        elif filter == Filter.CHROMA_BLUR:
+        elif filter_to_apply == Filter.CHROMA_BLUR:
 
-            range = _get_filter_range("chroma_blur", settings, default=FILTER_RANGES[filter])
-            chroma_blur   = _bipolar_lerp(value, range.min_val, range.default, range.max_val)
+            frange      = _get_filter_range("chroma_blur", settings, default=FILTER_RANGES[filter_to_apply])
+            chroma_blur = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
             channels = _lab_adjust_chrominance(channels,
                             chroma_blur       = chroma_blur,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
-        elif filter == Filter.CONTRAST_Z:
+        elif filter_to_apply == Filter.CONTRAST_Z:
 
-            range = _get_filter_range("contrast_z", settings, default=FILTER_RANGES[filter])
-            scurve_slope = _bipolar_lerp(value, range.min_val, range.default, range.max_val)
+            frange       = _get_filter_range("contrast_z", settings, default=FILTER_RANGES[filter_to_apply])
+            scurve_slope = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
             channels = _lab_adjust_lightness(channels,
                             lightness_scurve_slope = scurve_slope,
                             lightness_scurve_pivot = 0.25,
@@ -343,19 +368,40 @@ class ImageFilterStackLAB(io.ComfyNode):
             result = (channels, 'lab')
 
 
-        elif filter == Filter.BRIGHTNESS_CURVE:
+        elif filter_to_apply == Filter.BRIGHTNESS_CURVE:
 
-            range = _get_filter_range("brightness_curve", settings, default=FILTER_RANGES[filter])
-            lightness_initial_slope = _bipolar_lerp(value, range.min_val, range.default, range.max_val)
+            frange                  = _get_filter_range("brightness_curve", settings, default=FILTER_RANGES[filter_to_apply])
+            lightness_initial_slope = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
             channels = _lab_adjust_lightness(channels,
                             lightness_x0_slope = lightness_initial_slope,
                             input_color_space  = color_space)
             result = (channels, 'lab')
 
-        else:
-            raise ValueError(f'Invalid effect: {filter.value}')
 
-        _measure_time(filter_time, filter.name)
+        elif filter_to_apply == Filter.BRIGHTNESS_NOISE:
+
+            frange          = _get_filter_range("brightness_noise", settings, default=FILTER_RANGES[filter_to_apply])
+            lightness_noise = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            channels = _lab_adjust_lightness(channels,
+                            lightness_noise   = lightness_noise,
+                            input_color_space = color_space)
+            result = (channels, 'lab')
+
+
+        elif filter_to_apply == Filter.BRIGHTNESS_BLUR:
+
+            frange         = _get_filter_range("brightness_blur", settings, default=FILTER_RANGES[filter_to_apply])
+            lightness_blur = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            channels = _lab_adjust_lightness(channels,
+                            lightness_blur    = lightness_blur,
+                            input_color_space = color_space)
+            result = (channels, 'lab')
+
+
+        else:
+            raise ValueError(f'Invalid filter: {filter_to_apply.value}')
+
+        _measure_time(filter_time, filter_to_apply.name)
         return result
 
 
@@ -366,7 +412,6 @@ class ImageFilterStackLAB(io.ComfyNode):
         return [f.value for f in Filter]
 
 
-
 #========================= COLOR SPACE CONVERSIONS =========================#
 
 def _as_lab_channels(channels: Tensor | ColorChannels,
@@ -375,7 +420,7 @@ def _as_lab_channels(channels: Tensor | ColorChannels,
                      normalize_lab    : bool = False
                      ) -> ColorChannels:
     """
-    Converts a image into a tuple of Lab components (L, a, b).
+    Converts an image into a tuple of Lab components (L, a, b).
 
     Note that the returned components may share memory with the input `channels`,
     therefore, in-place modifications to the returned components can indirectly
@@ -460,10 +505,22 @@ def _as_rgb_tensor(channels: Tensor | ColorChannels,
 
 #============================ IMAGE ADJUSTMENTS ============================#
 
+_MAX_QUANTILE_SAMPLES = 4_000_000
+"""Maximum number of pixels sampled per image when computing quantiles.
+
+`torch.quantile()` cannot process tensors larger than 16 million elements and
+becomes progressively slower as the sample count grows. To keep the histogram
+stretch both fast and memory-safe, `_stretch_contrast()` reads only a strided
+subset of each image, never exceeding this many samples. The value is large
+enough to keep the estimated quantiles accurate, while staying well below the
+hard limit imposed by PyTorch.
+"""
+
 def _stretch_contrast(image: Tensor,
                       *,
-                      q_lower: float = 0.001,
-                      q_upper: float = 0.999,
+                      q_lower       : float = 0.001,
+                      q_upper       : float = 0.999,
+                      stretch_factor: float = 1.0,
                       ) -> Tensor:
     """
     Expands the dynamic range of a batch of images by stretching the histogram.
@@ -479,17 +536,27 @@ def _stretch_contrast(image: Tensor,
                  modified in-place for memory efficiency.
         q_lower: The lower quantile threshold (e.g., 0.001 for the bottom 0.1% of values).
         q_upper: The upper quantile threshold (e.g., 0.999 for the top 0.1% of values).
+        stretch_factor: The optional strength of the stretched result.
+                        Values from 0.0 to 1.0 linearly interpolate between the original
+                        and the stretched contrast (0.0 = original, 1.0 = fully stretched).
 
     Returns:
         A tensor with the same shape as the input, containing the contrast-stretched pixel values.
     """
     b = image.shape[0]
-    if b == 0:
+    if b == 0 or stretch_factor <= 0.0:
         return image
 
+    original = image.clone() if stretch_factor < 1.0 else None
+
     # calculates both quantiles in a single call -> shape [2, B]
-    q = torch.tensor([q_lower, q_upper], device=image.device, dtype=image.dtype)
-    quantiles = torch.quantile(image.reshape(b, -1), q, dim=1)
+    q            = torch.tensor([q_lower, q_upper], device=image.device, dtype=image.dtype)
+    flat         = image.reshape(b, -1)
+    if flat.shape[1] > _MAX_QUANTILE_SAMPLES:
+        step = (flat.shape[1] + _MAX_QUANTILE_SAMPLES - 1) // _MAX_QUANTILE_SAMPLES
+        flat = flat[:, ::step]
+
+    quantiles = torch.quantile(flat, q, dim=1)
     low_vals  = quantiles[0].view(b, 1, 1, 1)
     high_vals = quantiles[1].view(b, 1, 1, 1)
 
@@ -497,6 +564,13 @@ def _stretch_contrast(image: Tensor,
     # (in-place operations to save memory and bandwidth)
     inv_range = (high_vals - low_vals).clamp(min=1e-7).reciprocal_()
     image.sub_(low_vals).mul_(inv_range).clamp_(0.0, 1.0)
+
+    # the lerp below only runs when 0.0 < stretch_factor < 1.0, since:
+    #  - 0.0 or negative values already returned the image unmodified
+    #  - 1.0 or greater leave `original` as None
+    if original is not None:
+        image = torch.lerp(original, image, stretch_factor)
+
     return image
 
 
@@ -588,27 +662,30 @@ def _lab_adjust_chrominance(image: Tensor | ColorChannels,
 
 def _lab_adjust_lightness(image: Tensor | ColorChannels,
                           *,
-                          lightness_stretch      : float =  0.0,
                           lightness_scurve_slope : float =  0.0,
                           lightness_scurve_pivot : float =  0.5,
                           lightness_x0_slope     : float =  1.0,
+                          lightness_noise        : float =  0.0,
+                          lightness_blur         : float =  0.0,
                           lightness_target       : float = -1.0,
                           input_color_space      : str   = "rgb",
                           ) -> ColorChannels:
     """
     Adjusts the lightness (L) component of an image in the LAB color space.
 
-    This function processes the 'L' channel to apply various lightness adjustments,
-    including histogram stretching, S-curve mapping, initial slope modification,
-    and global target mean adjustment. The 'a' and 'b' (chrominance) channels
-    are preserved throughout the process.
+    This function processes the 'L' channel to apply various lightness adjustments, including
+    S-curve mapping, initial slope modification, Gaussian blurring / unsharp-mask sharpening,
+    and global target mean adjustment.
+    The 'a' and 'b' (chrominance) channels are preserved throughout the process.
 
     Args:
         image                   : The input image channels, either as a single tensor or a tuple of three tensors.
-        lightness_stretch       : Blend factor for histogram stretching. 0.0 disables stretching.
         lightness_scurve_slope  : Controls the steepness of the S-curve mapping around the pivot point.
         lightness_scurve_pivot  : Pivot point (0.0 to 1.0) around which the S-curve bends.
         lightness_x0_slope      : Controls the initial slope of the lightness curve at x=0.
+        lightness_noise         : Standard deviation of the Gaussian noise added to the L channel. 0.0 = no noise is applied.
+        lightness_blur          : Radius (in pixels) of the Gaussian blur applied to the L channel. 0.0 disables the effect.
+                                  Positive values blur the image; negative values apply a sharpening effect.
         lightness_target        : Target mean lightness value. Negative values disable target adjustment.
         input_color_space       : The color space of the input channels. Defaults to "rgb".
 
@@ -620,11 +697,6 @@ def _lab_adjust_lightness(image: Tensor | ColorChannels,
 
     # ensure Lab components for internal processing; 'L' is normalized to [0,1]
     L, a, b = _as_lab_channels(image, input_color_space=input_color_space, normalize_lab=True)
-
-    if lightness_stretch != 0.0:
-        L_stretched = _stretch_contrast(L, q_lower=0.001, q_upper=0.999)
-        L = torch.lerp(L, L_stretched, lightness_stretch)
-
 
     if lightness_scurve_slope > 0.0 and lightness_scurve_slope != 1.0:
         pivot         = float(lightness_scurve_pivot)
@@ -671,6 +743,20 @@ def _lab_adjust_lightness(image: Tensor | ColorChannels,
         # compresses highlights if p > 1.0 (or shadows if p < 1.0)
         # y = (p * x) / (1 + (p - 1) * x)
         L = (lightness_x0_slope * L) / (1.0 + (lightness_x0_slope - 1.0) * L)
+
+    if lightness_noise != 0.0:
+        L = (L + torch.randn_like(L) * lightness_noise)
+
+    if lightness_blur != 0.0:
+        radius      = abs(float(lightness_blur))
+        sigma       = radius / 3.0
+        kernel_size = max(3, int(2 * round(radius) + 1) | 1)
+        blurred = gaussian_blur(L, kernel_size=[kernel_size, kernel_size], sigma=[sigma, sigma])
+        if lightness_blur > 0.0:
+            L = blurred
+        else:
+            amount = 0.75
+            L = torch.clamp(L + amount * (L - blurred), 0.0, 1.0)
 
     if lightness_target >= 0.0:
         L_mean = torch.mean(L, dim=(2, 3), keepdim=True)

@@ -77,12 +77,12 @@ SLICE_MODE_BEGIN  = "{-----"  #< Marks the beginning of the slicing mode
 SLICE_MODE_END    = "-----}"  #< Marks the end of the slicing mode
 NEXT_SLICE_MARKER = "------"  #< Indicates the start of the next slice
 
-# ???
-# (used by `Style.is_short_prompt`).
+# Maximum number of effective characters allowed for a prompt to be considered "short"
+# (used by `Style.is_short_prompt`)
 _SHORT_PROMPT_MAX_CHARS = 160
 
-# ???
-# (used by `Style.is_short_prompt`).
+# Weight assigned to East-Asian glyphs when measuring the effective prompt length
+# (used by `Style.is_short_prompt`)
 _CJK_CHAR_WEIGHT = 3
 
 #=============================== Style CLASS ===============================#
@@ -99,7 +99,7 @@ class Style:
         category    : A string with the category name to which this style belongs.
         version     : A string indicating the version to which this style belongs, e.g. "2.1.0"
         order       : An optional tuple used to determine the order of the styles;
-                      This attribute is used internally by the `StyleSet` class
+                      this attribute is used internally by the `StyleSet` class
                       when sorting the styles and should not be set by the user.
 
     Properties:
@@ -290,31 +290,33 @@ class Style:
             'cinematic_look'
             >>> Style.canonicalize_name("8k PHOTO STYLE")
             '8k_photo_style'
-            >>> Style.canonicalize_name("Fotográfico")
-            'fotografico'
+            >>> Style.canonicalize_name("Zürich")
+            'zurich'
             >>> Style.canonicalize_name("")
             ''
             >>> Style.canonicalize_name("None")
             ''
         """
+        # return empty string immediately if the name is empty.
         if not isinstance(name, str) or not name:
             return ""
 
-        # step 1: unicode normalization
-        # strip the combining marks to remove accents, tildes, etc.
+        # unicode NFD normalization removing diacritics such as accents, tildes, etc.
         name = unicodedata.normalize("NFD", name)
         name = "".join(c for c in name if not unicodedata.combining(c))
 
-        # step 2: case normalization, whitespace cleanup,
-        # map spaces and hyphens to underscores, then drop quote characters
+        # lower-case, strip surrounding whitespace.
+        # replace spaces and hyphens with underscores.
         name = name.lower().strip().replace(" ", "_").replace("-", "_")
+
+        # remove quotation (`'`, `"`)
         name = re.sub(r"['\"`]", "", name)
 
-        # step 3: Reject invalid or null names.
+        # guard against null cases (empty string, "-", "none", "null").
         if name in ("", "-", "none", "null"):
             return ""
 
-        # step 4: any character not in [a-z 0-9 _] becomes "x".
+        # replace any remaining non-alphanumeric character with "x".
         return _CLEAN_PATTERN.sub("x", name)
 
 
@@ -770,10 +772,14 @@ class StyleSet:
                  styles: StyleSet | None = None,
                  ) -> None:
         """
-        Initialize the StyleSet with an optional dictionary of styles.
+        Initialize the StyleSet with an optional `StyleSet` instance to copy from.
+
+        The styles are stored internally in a dictionary indexed by their
+        canonical names, so the given instance is shallow-copied: the new set
+        holds references to the same `Style` objects.
 
         Args:
-            styles: An optional StyleSet instance to copy from,
+            styles: An optional `StyleSet` instance to copy from,
                     or None to start with an empty set.
         """
         self._styles_by_canonical: dict[str, Style]   = {}
@@ -869,7 +875,7 @@ class StyleSet:
             ... @STYLES
             ...
             ... >>>Phone Photo
-            ... Your photographs has android phone cam-quality.
+            ... Your photographs have android phone cam-quality.
             ... YOUR PHOTO: {$@}
             ...
             ... >>>Selfie
