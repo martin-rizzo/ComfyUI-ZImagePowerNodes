@@ -22,12 +22,11 @@ import torch
 import kornia
 import comfy.model_management
 from torchvision.transforms.v2.functional import gaussian_blur
-from torch             import Tensor
-from enum              import Enum
-from typing            import TypeAlias, NamedTuple
-from comfy_api.latest  import io
-from .                 import widgets as zi
-from functools         import cache
+from torch                                import Tensor
+from enum                                 import Enum
+from typing                               import TypeAlias, NamedTuple
+from comfy_api.latest                     import io
+from .                                    import widgets as zi
 ColorChannels: TypeAlias = tuple[Tensor, Tensor, Tensor]
 
 MEASURE_TIME: bool = False
@@ -39,27 +38,33 @@ class Filter(Enum):
     Enum representing available image processing filter effects.
 
     Members:
-        NONE            : No filter effect is applied.
-        COLOR           : Linear color level adjustment (saturation).
-        COLOR_SHIFT     : Linear hue shift adjustment.
-        COLOR_TWIST     : Hue shift that varies with pixel lightness.
-        CHROMA_BLUR     : Gaussian blur applied exclusively to chrominance components.
-        CONTRAST_Z      : Contrast-like correction, calibrated for Z-Image models.
-        BRIGHTNESS_CURVE: Brightness curve adjustment based on the initial slope at x=0.
-        BRIGHTNESS_NOISE: Gaussian noise added to the lightness channel to introduce grain.
-        BRIGHTNESS_BLUR : Gaussian blur applied exclusively to the lightness channel.
-                          Positive values blur the image; negative values sharpen it.
+        NONE              : No filter effect is applied.
+        COLOR             : Linear color level adjustment (saturation).
+        COLOR_SHIFT       : Linear hue shift adjustment.
+        COLOR_TWIST       : Hue shift that varies with pixel lightness.
+        CHROMA_BLUR       : Gaussian blur applied exclusively to chrominance components.
+        CONTRAST_Z        : Contrast-like correction, calibrated for Z-Image models.
+        BRIGHTNESS_CURVE  : Brightness curve adjustment based on the initial slope at x=0.
+        BRIGHTNESS_NOISE  : Gaussian noise added to the lightness channel to introduce grain.
+        BRIGHTNESS_BLUR   : Gaussian blur applied exclusively to the lightness channel.
+                            Positive values blur the image; negative values sharpen it.
+        BRIGHTNESS_MIDFREQ: Gain applied to the mid-frequency band of the lightness channel,
+                            enhancing (or removing) local contrast and mid-size detail.
     """
-    NONE             = "none"
-    COLOR            = "color"
-    COLOR_SHIFT      = "color_shift"
-    COLOR_TWIST      = "color_twist"
-    CHROMA_BLUR      = "chroma_blur"
-    CONTRAST_Z       = "contrast_z"
-    BRIGHTNESS_CURVE = "brightness_curve"
-    BRIGHTNESS_NOISE = "brightness_noise"
-    BRIGHTNESS_BLUR  = "brightness_blur"
+    NONE               = "none"
+    COLOR              = "color"
+    COLOR_SHIFT        = "color_shift"
+    COLOR_TWIST        = "color_twist"
+    CHROMA_BLUR        = "chroma_blur"
+    CONTRAST_Z         = "contrast_z"
+    BRIGHTNESS_CURVE   = "brightness_curve"
+    BRIGHTNESS_NOISE   = "brightness_noise"
+    BRIGHTNESS_BLUR    = "brightness_blur"
+    BRIGHTNESS_MIDFREQ = "brightness_midfreq"
 
+
+_AVAILABLE_FILTERS: list[str] = [f.value for f in Filter]
+"""List of all available filter names."""
 
 
 class FilterRange(NamedTuple):
@@ -77,14 +82,15 @@ class FilterRange(NamedTuple):
 
 
 FILTER_RANGES: dict[Filter, FilterRange] = {
-    Filter.COLOR:            FilterRange( 0.200, 1.000, 2.100 ),
-    Filter.COLOR_SHIFT:      FilterRange(  -15 ,    0 ,   15  ),
-    Filter.COLOR_TWIST:      FilterRange(  -90 ,    0 ,   90  ),
-    Filter.CHROMA_BLUR:      FilterRange(    0 ,    0 ,    5  ), #< chroma_blur should be deprecated
-    Filter.CONTRAST_Z:       FilterRange( 0.300, 0.660, 1.100 ),
-    Filter.BRIGHTNESS_CURVE: FilterRange( 0.500, 1.000, 2.200 ),
-    Filter.BRIGHTNESS_NOISE: FilterRange(-0.005, 0.000, 0.005 ),
-    Filter.BRIGHTNESS_BLUR:  FilterRange(-2.500, 0.000, 2.500 ),
+    Filter.COLOR             : FilterRange( 0.200, 1.000, 2.100 ),
+    Filter.COLOR_SHIFT       : FilterRange(  -15 ,    0 ,   15  ),
+    Filter.COLOR_TWIST       : FilterRange(  -90 ,    0 ,   90  ),
+    Filter.CHROMA_BLUR       : FilterRange(    0 ,    0 ,    5  ), #< chroma_blur should be deprecated
+    Filter.CONTRAST_Z        : FilterRange( 0.300, 0.660, 1.100 ),
+    Filter.BRIGHTNESS_CURVE  : FilterRange( 0.500, 1.000, 2.200 ),
+    Filter.BRIGHTNESS_NOISE  : FilterRange(-0.005, 0.000, 0.005 ),
+    Filter.BRIGHTNESS_BLUR   : FilterRange(-2.500, 0.000, 2.500 ),
+    Filter.BRIGHTNESS_MIDFREQ: FilterRange( 0.000, 1.000, 3.000 ),
 }
 """Mapping of filter enums to their (min_val, default, max_val) value ranges."""
 
@@ -123,14 +129,14 @@ class ImageFilterStackLAB(io.ComfyNode):
                                    tooltip="A string listing variables and their values for each filter you wish to customize.",
                                   ),
 
-                io.Boolean.Input  ("enable_auto_contrast",
+                io.Boolean.Input  ("enable_auto_contrast", default=False,
                                    tooltip="When enabled, automatically adjusts the dynamic range of the "
                                            "image to fix washed-out tones and optimize contrast boundaries."
                                   ),
 
                 zi.Separator.Input("divider", mode="divider"),#====================================
 
-                io.Boolean.Input  ("enable_filters",
+                io.Boolean.Input  ("enable_filters", default=True,
                                    tooltip="When enabled, applies the color correction filters configured below. "
                                            "If disabled, all filter selections and adjustments are bypassed."
                                   ),
@@ -138,7 +144,7 @@ class ImageFilterStackLAB(io.ComfyNode):
                 zi.Separator.Input("spacer1", mode="spacer", height=4),#===========================
 
                 io.Combo.Input    ("filter1",
-                                   options=cls.available_filters(),
+                                   options=_AVAILABLE_FILTERS, default=Filter.NONE,
                                    tooltip="The first color correction filter to apply to the resulting image."
                                   ),
                 io.Float.Input    ("filter1_tweak",
@@ -150,7 +156,7 @@ class ImageFilterStackLAB(io.ComfyNode):
                 zi.Separator.Input("spacer2", mode="spacer", height=6),#===========================
 
                 io.Combo.Input    ("filter2",
-                                   options=cls.available_filters(),
+                                   options=_AVAILABLE_FILTERS, default=Filter.NONE,
                                    tooltip="The second color correction filter to apply to the resulting image."
                                   ),
                 io.Float.Input    ("filter2_tweak",
@@ -162,7 +168,7 @@ class ImageFilterStackLAB(io.ComfyNode):
                 zi.Separator.Input("spacer3", mode="spacer", height=6),#===========================
 
                 io.Combo.Input    ("filter3",
-                                   options=cls.available_filters(),
+                                   options=_AVAILABLE_FILTERS, default=Filter.NONE,
                                    tooltip="The third color correction filter to apply to the resulting image."
                                   ),
                 io.Float.Input    ("filter3_tweak",
@@ -174,7 +180,7 @@ class ImageFilterStackLAB(io.ComfyNode):
                 zi.Separator.Input("spacer4", mode="spacer", height=6),#===========================
 
                 io.Combo.Input    ("filter4",
-                                   options=cls.available_filters(),
+                                   options=_AVAILABLE_FILTERS, default=Filter.NONE,
                                    tooltip="The fourth color correction filter to apply to the resulting image."
                                   ),
                 io.Float.Input    ("filter4_tweak",
@@ -186,7 +192,7 @@ class ImageFilterStackLAB(io.ComfyNode):
                 zi.Separator.Input("spacer5", mode="spacer", height=6),#===========================
 
                 io.Combo.Input    ("filter5",
-                                   options=cls.available_filters(),
+                                   options=_AVAILABLE_FILTERS, default=Filter.NONE,
                                    tooltip="The fifth color correction filter to apply to the resulting image."
                                   ),
                 io.Float.Input    ("filter5_tweak",
@@ -198,7 +204,7 @@ class ImageFilterStackLAB(io.ComfyNode):
                 zi.Separator.Input("spacer6", mode="spacer", height=6),#===========================
 
                 io.Combo.Input    ("filter6",
-                                   options=cls.available_filters(),
+                                   options=_AVAILABLE_FILTERS, default=Filter.NONE,
                                    tooltip="The sixth color correction filter to apply to the resulting image."
                                   ),
                 io.Float.Input    ("filter6_tweak",
@@ -319,97 +325,104 @@ class ImageFilterStackLAB(io.ComfyNode):
 
         elif filter_to_apply == Filter.COLOR:
 
-            frange = _get_filter_range("color", settings, default=FILTER_RANGES[filter_to_apply])
-            saturation_factor = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("color", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_chrominance(channels,
-                            saturation_factor = saturation_factor,
+                            saturation_factor = filter_value,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.COLOR_SHIFT:
 
-            frange            = _get_filter_range("color_shift", settings, default=FILTER_RANGES[filter_to_apply])
-            hue_shift_degrees = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("color_shift", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_chrominance(channels,
-                            hue_shift_degrees = hue_shift_degrees,
+                            hue_shift_degrees = filter_value,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.COLOR_TWIST:
 
-            frange            = _get_filter_range("color_twist", settings, default=FILTER_RANGES[filter_to_apply])
-            hue_twist_degrees = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("color_twist", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_chrominance(channels,
-                            hue_twist_degrees = hue_twist_degrees,
+                            hue_twist_degrees = filter_value,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.CHROMA_BLUR:
 
-            frange      = _get_filter_range("chroma_blur", settings, default=FILTER_RANGES[filter_to_apply])
-            chroma_blur = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("chroma_blur", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_chrominance(channels,
-                            chroma_blur       = chroma_blur,
+                            chroma_blur       = filter_value,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.CONTRAST_Z:
 
-            frange       = _get_filter_range("contrast_z", settings, default=FILTER_RANGES[filter_to_apply])
-            scurve_slope = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("contrast_z", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
+            pivot        = _read_tuple_from_settings("contrast_z_pivot", settings, length=1, default=(0.25,))
             channels = _lab_adjust_lightness(channels,
-                            lightness_scurve_slope = scurve_slope,
-                            lightness_scurve_pivot = 0.25,
+                            lightness_scurve_slope = filter_value,
+                            lightness_scurve_pivot = pivot[0],
                             input_color_space      = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.BRIGHTNESS_CURVE:
 
-            frange                  = _get_filter_range("brightness_curve", settings, default=FILTER_RANGES[filter_to_apply])
-            lightness_initial_slope = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("brightness_curve", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_lightness(channels,
-                            lightness_x0_slope = lightness_initial_slope,
+                            lightness_x0_slope = filter_value,
                             input_color_space  = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.BRIGHTNESS_NOISE:
 
-            frange          = _get_filter_range("brightness_noise", settings, default=FILTER_RANGES[filter_to_apply])
-            lightness_noise = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("brightness_noise", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_lightness(channels,
-                            lightness_noise   = lightness_noise,
+                            lightness_noise   = filter_value,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
 
         elif filter_to_apply == Filter.BRIGHTNESS_BLUR:
 
-            frange         = _get_filter_range("brightness_blur", settings, default=FILTER_RANGES[filter_to_apply])
-            lightness_blur = _bipolar_lerp(value, frange.min_val, frange.default, frange.max_val)
+            filter_range = _read_range_from_settings("brightness_blur", settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
             channels = _lab_adjust_lightness(channels,
-                            lightness_blur    = lightness_blur,
+                            lightness_blur    = filter_value,
                             input_color_space = color_space)
             result = (channels, 'lab')
 
+
+        elif filter_to_apply == Filter.BRIGHTNESS_MIDFREQ:
+
+            filter_range = _read_range_from_settings("brightness_midfreq"   , settings, default=FILTER_RANGES[filter_to_apply])
+            filter_value = _bipolar_lerp(value, filter_range.min_val, filter_range.default, filter_range.max_val)
+            midfreq_r1   = _read_tuple_from_settings("brightness_midfreq_r1", settings, length=1, default=(1.5,))
+            midfreq_r2   = _read_tuple_from_settings("brightness_midfreq_r2", settings, length=1, default=(4.5,))
+            channels = _lab_adjust_lightness(channels,
+                            lightness_midfreq    = filter_value,
+                            lightness_midfreq_r1 = midfreq_r1[0],
+                            lightness_midfreq_r2 = midfreq_r2[0],
+                            input_color_space    = color_space)
+            result = (channels, 'lab')
 
         else:
             raise ValueError(f'Invalid filter: {filter_to_apply.value}')
 
         _measure_time(filter_time, filter_to_apply.name)
         return result
-
-
-
-    @staticmethod
-    @cache
-    def available_filters() -> list[str]:
-        return [f.value for f in Filter]
 
 
 #========================= COLOR SPACE CONVERSIONS =========================#
@@ -667,6 +680,9 @@ def _lab_adjust_lightness(image: Tensor | ColorChannels,
                           lightness_x0_slope     : float =  1.0,
                           lightness_noise        : float =  0.0,
                           lightness_blur         : float =  0.0,
+                          lightness_midfreq      : float =  1.0,
+                          lightness_midfreq_r1   : float =  1.5,
+                          lightness_midfreq_r2   : float =  4.5,
                           lightness_target       : float = -1.0,
                           input_color_space      : str   = "rgb",
                           ) -> ColorChannels:
@@ -686,6 +702,13 @@ def _lab_adjust_lightness(image: Tensor | ColorChannels,
         lightness_noise         : Standard deviation of the Gaussian noise added to the L channel. 0.0 = no noise is applied.
         lightness_blur          : Radius (in pixels) of the Gaussian blur applied to the L channel. 0.0 disables the effect.
                                   Positive values blur the image; negative values apply a sharpening effect.
+        lightness_midfreq       : Gain multiplier applied to the mid-frequency lightness band
+                                  (difference between fine and mid Gaussian blurs). 1.0 = no change;
+                                  0.0 removes the mid-frequency band (leaving low + high bands).
+        lightness_midfreq_r1    : Fine Gaussian blur radius (in pixels) defining the upper bound of the
+                                  mid-frequency band (e.g., ~1-2 px for fine detail separation).
+        lightness_midfreq_r2    : Mid Gaussian blur radius (in pixels) defining the lower bound of the
+                                  mid-frequency band (e.g., ~3-5 px for broader structure separation).
         lightness_target        : Target mean lightness value. Negative values disable target adjustment.
         input_color_space       : The color space of the input channels. Defaults to "rgb".
 
@@ -758,6 +781,35 @@ def _lab_adjust_lightness(image: Tensor | ColorChannels,
             amount = 0.75
             L = torch.clamp(L + amount * (L - blurred), 0.0, 1.0)
 
+    if lightness_midfreq != 1.0 and lightness_midfreq_r1 != lightness_midfreq_r2:
+
+        # if the radii come inverted, swap them to keep r1 <= r2
+        radius_fine = abs(float(lightness_midfreq_r1))
+        radius_mid  = abs(float(lightness_midfreq_r2))
+        if radius_fine > radius_mid:
+            radius_fine, radius_mid = radius_mid, radius_fine
+
+        # standard pixel-radius to sigma conversion (3-sigma rule);
+        # max(..., 0.1) guards against a zero radius
+        sigma_fine  = max(radius_fine / 3.0, 0.1)
+        sigma_mid   = max(radius_mid  / 3.0, 0.1)
+
+        # odd kernel size covering the full diameter (left radius + center + right radius)
+        k_fine = max(3, int(2 * round(radius_fine) + 1) | 1)
+        k_mid  = max(3, int(2 * round(radius_mid)  + 1) | 1)
+
+        # 1. gaussian blurs
+        blur_fine = gaussian_blur(L, kernel_size=[k_fine, k_fine], sigma=[sigma_fine, sigma_fine])
+        blur_mid  = gaussian_blur(L, kernel_size=[k_mid , k_mid ], sigma=[sigma_mid, sigma_mid])
+
+        # 2. band separation
+        freq_high = L - blur_fine        # details <= px_fine (1-2 px)
+        freq_mid  = blur_fine - blur_mid # details between px_fine and px_mid (3-5 px)
+        freq_low  = blur_mid             # low frequencies (> px_mid)
+
+        # 3. reconstruction
+        L = freq_low + (freq_mid * lightness_midfreq) + freq_high
+
     if lightness_target >= 0.0:
         L_mean = torch.mean(L, dim=(2, 3), keepdim=True)
         L_mean = torch.clamp(L_mean, min=1e-5)
@@ -785,18 +837,75 @@ def _bipolar_lerp(factor: float, negative: float, neutral: float, positive: floa
     return neutral + factor * slope
 
 
-def _get_filter_range(varname : str,
-                      settings: dict[str, str] | None,
-                      /,*,
-                      default : FilterRange = FilterRange(-1.0, 0.0, 1.0),
-                      ) -> FilterRange:
+def _read_tuple_from_settings(varname : str,
+                              settings: dict[str, str] | None,
+                              /,*,
+                              length : int,
+                              default: tuple[float, ...],
+                              ) -> tuple[float, ...]:
+    """
+    Reads a tuple of floats from the settings dictionary.
+
+    The value stored under `varname` is expected to be a comma-separated string of numbers,
+    optionally wrapped in parentheses (e.g., "(-1.0, 0.0, 1.0)"). The string must contain
+    at least `length` numbers; any extra numbers beyond `length` are discarded.
+
+    The function falls back to `default` whenever the input cannot be used, that is:
+    when the key is missing, when there are fewer than `length` numbers, when any
+    number cannot be parsed as a float, or when any number is not finite (NaN or Inf).
+
+    Args:
+        varname  : The key to look up in the settings dictionary.
+        settings : A dictionary of string key-value pairs, or None.
+        length   : The number of elements to read (and return). Must be non-negative.
+        default  : The fallback tuple returned when the value is missing or invalid.
+
+    Returns:
+        A tuple of exactly `length` finite floats, or `default` if the value is missing or invalid.
+
+    Raises:
+        ValueError: If `length` is negative, or if `default` does not contain exactly `length` elements.
+    """
+    if length < 0:
+        raise ValueError("length must be non-negative")
+    if len(default) != length:
+        raise ValueError(f"default tuple must contain exactly {length} element(s), got {len(default)}")
+
+    raw_value = settings.get(varname) if isinstance(settings, dict) else None
+    if not isinstance(raw_value, str):
+        return default
+
+    cleaned = raw_value.strip()
+    if cleaned.startswith("(") and cleaned.endswith(")"):
+        cleaned = cleaned[1:-1]
+
+    parts = cleaned.split(",") if cleaned.strip() else []
+    if len(parts) < length:
+        return default
+
+    try:
+        parsed = tuple(float(p.strip()) for p in parts[:length])
+    except ValueError:
+        return default
+
+    if any(not math.isfinite(val) for val in parsed):
+        return default
+
+    return parsed
+
+
+def _read_range_from_settings(varname : str,
+                              settings: dict[str, str] | None,
+                              /,*,
+                              default : FilterRange = FilterRange(-1.0, 0.0, 1.0),
+                              ) -> FilterRange:
     """
     Retrieves a FilterRange from the settings dictionary for a given variable name.
 
     The function attempts to parse a comma-separated string (e.g., "-1.0,0.0,1.0")
-    from the settings dictionary. If the string is valid and contains exactly three
-    numbers, it returns them as a FilterRange. Otherwise, it falls back to the provided
-    default value.
+    from the settings dictionary. If the string is valid and contains at least 3
+    numbers, it returns those first 3 numbers as a FilterRange. Otherwise, it
+    falls back to the provided `default` value.
 
     Args:
         varname  : The key to look up in the settings dictionary.
@@ -806,26 +915,7 @@ def _get_filter_range(varname : str,
     Returns:
         A FilterRange representing the parsed values, or the default FilterRange.
     """
-    raw_value = settings.get(varname) if isinstance(settings,dict) else None
-
-    if not isinstance(raw_value, str):
-        return default
-
-    if raw_value.startswith("(") and raw_value.endswith(")"):
-        raw_value = raw_value[1:-1]
-
-    parts = raw_value.split(",")
-    if len(parts) != 3:
-        return default
-
-    try:
-        parsed = tuple(float(p.strip()) for p in parts)
-    except ValueError:
-        return default
-
-    if any(not math.isfinite(val) for val in parsed):
-        return default
-
+    parsed = _read_tuple_from_settings(varname, settings, length=3, default=default)
     return FilterRange(*parsed)
 
 
