@@ -592,60 +592,60 @@ def merge_sigmas(sigmas1: Tensor | None,
 
 #============================ IMAGE SCRAMBLING =============================#
 
-def scramble_tensor(x     : Tensor,
-                    counts: tuple[int,int,int,int],
-                    *,
-                    seed  : int,
-                    ) -> Tensor:
+def accumulate_edge_fragments(x: Tensor,
+                              /,*,
+                              counts: tuple[int,int,int,int],
+                              seed  : int,
+                              ) -> Tensor:
     """
-    Scrambles the input latent image tensor.
+    Scrambles the input latent image tensor by accumulating random fragments of it.
 
-    The function scrambles the tensor by dividing it into fragments,
-    randomly reordering and flipping them, and then combining them while
-    preserving the overall standard deviation and mean of the original tensor.
+    Several random fragments are extracted from the tensor, each one resized
+    back to the full tensor size, and then summed together into a single tensor.
 
     Args:
         x     : Input tensor of shape (B, C, H, W) representing the latent image.
         counts: Tuple of four signed integers (left, top, right, bottom) that
-                 control how many fragments are combined for each alignment.
-                 Zero means “no fragments for this side”, a positive value adds
-                 normal fragments, a negative value adds fragments that are also
-                 randomly flipped (horizontally and vertically).
-                 Passing `(0,0,0,0)` leaves the tensor unchanged.
+                 control how many fragments are accumulated for each anchor side.
+                 Zero means "no fragments for this side", a positive value adds
+                 that many fragments anchored to the corresponding side, and a
+                 negative value adds fragments that are also randomly flipped
+                 (horizontally and vertically).
+                 Passing `(0,0,0,0)` returns the input tensor unchanged.
         seed  : The seed for random number generation to ensure reproducibility.
     Returns:
-        A new tensor with the same shape as `x`, where fragments of the
-        original image are scrambled in a random and potentially flipped manner.
+        A new tensor with the same shape as `x`, containing the sum of all the
+        randomly extracted fragments.  If `counts` is `(0,0,0,0)` the original
+        tensor is returned as is.
+        Note: the returned tensor is *not* normalized; if needed, the caller is
+        responsible for re-normalizing it using the mean and standard deviation
+        of the original tensor `x`.
     """
     ANCHOR_NAMES = ('left', 'top', 'right', 'bottom' )
     if x.dim() != 4:
         raise ValueError("Input tensor must be (B, C, H, W).")
+    if len(counts) != 4:
+        raise ValueError("counts must have exactly 4 elements.")
 
     # if all counts are zero, return the tensor as is
     if not any(counts):
         return x
 
-    x_scale   = x.std (dim=(2,3), keepdim=True)
-    x_bias    = x.mean(dim=(2,3), keepdim=True)
-    generator = torch.Generator().manual_seed(seed)
+    generator   = torch.Generator().manual_seed(seed)
+    accumulator = torch.zeros_like(x)
 
-    result = torch.zeros_like(x)
-    for anchor_idx in range(4):
-        for i in range( abs(counts[anchor_idx]) ):
-            result +=  _random_tensor_fragment(x, generator,
-                                              size   = (0.50,0.75),
-                                              anchor = ANCHOR_NAMES[anchor_idx],
-                                              random_horizontal_flip = counts[anchor_idx]<0,
-                                              random_vertical_flip   = counts[anchor_idx]<0
-                                              )
+    for anchor_idx, count in enumerate(counts):
+        random_flip = count < 0
+        for _ in range(abs(count)):
+            accumulator += _random_tensor_fragment(
+                                x, generator,
+                                size   = (0.50,0.75),
+                                anchor = ANCHOR_NAMES[anchor_idx],
+                                random_horizontal_flip = random_flip,
+                                random_vertical_flip   = random_flip
+                                )
 
-    result_scale = result.std (dim=(2,3), keepdim=True)
-    result_bias  = result.mean(dim=(2,3), keepdim=True)
-
-    # re-scale/shift to match original features
-    scale_factor  = x_scale / result_scale.clamp(min=1e-6)
-    combined_bias = x_bias - (result_bias * scale_factor)
-    return result * scale_factor + combined_bias
+    return accumulator
 
 
 def _random_tensor_fragment(x                      : Tensor,

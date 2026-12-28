@@ -17,7 +17,7 @@ import comfy.sample
 import comfy.samplers
 import comfy.sampler_helpers
 from comfy.samplers import KSAMPLER
-from typing         import Any, TypeAlias, cast
+from typing         import Final, Any, TypeAlias, cast
 from .progress_bar  import ProgressPreview
 from .zsampler_turbo_corehelp import sampler_from_name, \
                                      generate_noise, \
@@ -26,7 +26,7 @@ from .zsampler_turbo_corehelp import sampler_from_name, \
                                      truncate_sigmas_by_value_range, \
                                      refine_sigma_sequence, \
                                      merge_sigmas, \
-                                     scramble_tensor, \
+                                     accumulate_edge_fragments, \
                                      get_latent_size, \
                                      adjust_latent_size
 ComfyLatent      : TypeAlias = dict[str, Any]
@@ -39,6 +39,8 @@ _SCRAMBLE_COUNTS_DEFAULT        = ( 1,  0,  1,  0)
 _SCRAMBLE_COUNTS_EVEN_SEED      = ( 2, -1,  2, -1)
 _SCRAMBLE_COUNTS_MULTIPLE_OF_10 = (-2, -2, -2, -2)
 
+_HEIGHT_WIDTH_DIMS: Final[tuple[int, int]] = (2, 3)
+"""The Height x Width dimensions within the latent tensor (B, C, H, W)"""
 
 
 def zsampler_turbo_core(latent_input             : ComfyLatent,
@@ -62,6 +64,7 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
                         positive_stg3            : ComfyConditioning | None                = None,
                         stage2_scramble          : bool                                    = False,
                         stage2_scramble_counts   : tuple[int,int,int,int] | None           = None,
+                        stage2_scramble_intensity: float                                   = 1.0,
                         stage2_preproc_steps     : int                                     = 0,
                         extra_noise_freqs        : tuple[int  ,...] | None                 = None,
                         extra_noise_scales       : tuple[float,...] | None                 = None,
@@ -74,6 +77,7 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
     Args:
         latent_input            : ComfyUI LATENT dictionary containing the initial latent tensor to be denoised.
                                    Includes keys such as "samples", and optional "noise_mask" or "batch_index".
+                                   El elemento "samples" debería ser un tensor de forma (B, C, H, W).
         model                   : The ComfyUI MODEL object used for the denoising process.
         positive                : Positive conditioning applied during denoising.
         seed                    : Seed for the deterministic random number generator used throughout sampling.
@@ -255,6 +259,7 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
                                      extra_noise_scales       = extra_noise_scales,
                                      extra_noise_freqs        = extra_noise_freqs,
                                      stage2_scramble_counts   = stage2_scramble_counts,
+                                     stage2_scramble_intensity= stage2_scramble_intensity,
                                      stage2_preproc_steps     = stage2_preproc_steps,
                                      progress_preview = progress_preview,
                                      )
@@ -265,28 +270,29 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                               positive    : ComfyConditioning,
                               negative    : ComfyConditioning,
                               *,
-                              seed                    : int,
-                              cfg                     : float,
-                              samplers                : tuple[KSAMPLER, ...],
-                              sigmas1                 : torch.Tensor | list | tuple | None,
-                              sigmas2                 : torch.Tensor | list | tuple | None,
-                              sigmas3                 : torch.Tensor | list | tuple | None,
-                              sigma_limits            : tuple[float,float] | list[float] | None = None,
-                              sigma_step_range        : tuple[int,int]     | list[int]   | None = None,
-                              start_with_noise        : bool                                    = True,
-                              end_with_denoise        : bool                                    = True,
-                              positive_stg2_preproc   : ComfyConditioning | None                = None,
-                              positive_stg2           : ComfyConditioning | None                = None,
-                              positive_stg3           : ComfyConditioning | None                = None,
-                              initial_noise_bias_level: float                                   = 0.0,
-                              initial_noise_overdose  : float                                   = 0.0,
-                              noise_est_sample_size   : tuple[int,int] | None                   = None,
-                              latent_sample_scales    : tuple[float,float,float]                = ( 1.0, 1.0, 1.0),
-                              extra_noise_freqs       : tuple[int  ,...]                        = (  0,   0,   0),
-                              extra_noise_scales      : tuple[float,...]                        = (0.0, 0.0, 0.0),
-                              stage2_scramble_counts  : tuple[int,int,int,int]                  = (0,0,0,0),
-                              stage2_preproc_steps    : int                                     = 0,
-                              progress_preview        : ProgressPreview,
+                              seed                     : int,
+                              cfg                      : float,
+                              samplers                 : tuple[KSAMPLER, ...],
+                              sigmas1                  : torch.Tensor | list | tuple | None,
+                              sigmas2                  : torch.Tensor | list | tuple | None,
+                              sigmas3                  : torch.Tensor | list | tuple | None,
+                              sigma_limits             : tuple[float,float] | list[float] | None = None,
+                              sigma_step_range         : tuple[int,int]     | list[int]   | None = None,
+                              start_with_noise         : bool                                    = True,
+                              end_with_denoise         : bool                                    = True,
+                              positive_stg2_preproc    : ComfyConditioning | None                = None,
+                              positive_stg2            : ComfyConditioning | None                = None,
+                              positive_stg3            : ComfyConditioning | None                = None,
+                              initial_noise_bias_level : float                                   = 0.0,
+                              initial_noise_overdose   : float                                   = 0.0,
+                              noise_est_sample_size    : tuple[int,int] | None                   = None,
+                              latent_sample_scales     : tuple[float,float,float]                = ( 1.0, 1.0, 1.0),
+                              extra_noise_freqs        : tuple[int  ,...]                        = (  0,   0,   0),
+                              extra_noise_scales       : tuple[float,...]                        = (0.0, 0.0, 0.0),
+                              stage2_scramble_counts   : tuple[int,int,int,int]                  = (0,0,0,0),
+                              stage2_scramble_intensity: float                                   = 1.0,
+                              stage2_preproc_steps     : int                                     = 0,
+                              progress_preview         : ProgressPreview,
                               ):
     """
     Executes a three-stage denoising process on the provided latent image.
@@ -378,7 +384,7 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
         sigmas3 = torch.tensor(sigmas3, device='cpu')
 
     # enable scrambling and coherence pre-processing only when non-empty counts are provided
-    is_stg2_scramble_enabled = any(stage2_scramble_counts)
+    is_stg2_scramble_enabled = any(stage2_scramble_counts) and stage2_scramble_intensity > 0.0
     is_stg2_preproc_enabled  = stage2_preproc_steps > 0
 
     # typically, stage1 and stage2 should operate as a single continuous
@@ -502,8 +508,9 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                         noise_bias          = initial_noise_bias,
                         extra_noise_freqs   = extra_noise_freqs [1],
                         extra_noise_scales  = extra_noise_scales[1],
-                        scramble_counts     = stage2_scramble_counts if is_stg2_scramble_enabled else (0,0,0,0),
-                        preproc_steps       = stage2_preproc_steps  if is_stg2_preproc_enabled else 0,
+                        scramble_counts     = stage2_scramble_counts    if is_stg2_scramble_enabled else (0,0,0,0),
+                        scramble_intensity  = stage2_scramble_intensity if is_stg2_scramble_enabled else 0.0,
+                        preproc_steps       = stage2_preproc_steps if is_stg2_preproc_enabled else 0,
                         preproc_positive    = positive_stg2_preproc,
                         progress_preview = ProgressPreview( 100,
                             parent=(progress_preview, 100*prog2//total, 100*prog3//total)),
@@ -592,6 +599,7 @@ def _stage2_core(comfy_latent : ComfyLatent,
                  extra_noise_freqs   : tuple[int,...  ] | int     = 0,
                  extra_noise_scales  : tuple[float,...] | float   = 0,
                  scramble_counts     : tuple[int,int,int,int]     = (0, 0, 0, 0),
+                 scramble_intensity  : float                      = 1.0,
                  preproc_steps       : int                        = 0,
                  preproc_positive    : ComfyConditioning | None   = None,
                  preproc_negative    : ComfyConditioning | None   = None,
@@ -617,8 +625,31 @@ def _stage2_core(comfy_latent : ComfyLatent,
 
     # == PRE-PROCESSING 1 ==
     # if requested, scramble the input latent image as a first process
-    if any(scramble_counts):
-        latents = scramble_tensor(latents, scramble_counts, seed=noise_seed)
+    if any(scramble_counts) and scramble_intensity > 0.0:
+
+        # measure the mean and standard deviation of the original latent
+        original_mean = latents.mean(dim=_HEIGHT_WIDTH_DIMS, keepdim=True)
+        original_std  = latents.std (dim=_HEIGHT_WIDTH_DIMS, keepdim=True)
+
+        # build the scrambled latent and either replace or blend in-place
+        scrambled = accumulate_edge_fragments(latents, counts=scramble_counts, seed=noise_seed)
+        if scramble_intensity >= 1.0:
+            latents = scrambled
+        else:
+            latents.lerp_(scrambled, scramble_intensity)
+            del scrambled
+
+        # measure the mean and standard deviation of the resulting latent
+        result_mean = latents.mean(dim=_HEIGHT_WIDTH_DIMS, keepdim=True)
+        result_std  = latents.std (dim=_HEIGHT_WIDTH_DIMS, keepdim=True)
+
+        # safe scale factor: avoids NaN/inf when the result has zero deviation
+        scale = original_std / result_std.clamp_min(1e-6)
+        scale = torch.where(result_std > 1e-6, scale, torch.ones_like(scale))
+
+        # re-normalize in-place, restoring the original mean and standard deviation
+        latents.sub_(result_mean).mul_(scale).add_(original_mean)
+
 
     # == PRE-PROCESSING 2 ==
     # if requested, run preprocess sampling steps with high sigmas (0.949)
