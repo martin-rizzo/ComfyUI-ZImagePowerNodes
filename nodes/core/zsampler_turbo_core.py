@@ -63,8 +63,8 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
                         positive_stg2            : ComfyConditioning | None                = None,
                         positive_stg3            : ComfyConditioning | None                = None,
                         stage2_scramble          : bool                                    = False,
-                        stage2_scramble_counts   : tuple[int,int,int,int] | None           = None,
                         stage2_scramble_intensity: float                                   = 1.0,
+                        stage2_scramble_counts   : tuple[int,int,int,int] | None           = None,
                         stage2_preproc_steps     : int                                     = 0,
                         extra_noise_freqs        : tuple[int  ,...] | None                 = None,
                         extra_noise_scales       : tuple[float,...] | None                 = None,
@@ -75,65 +75,74 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
     Perform a three-stage denoising process on a latent input.
 
     Args:
-        latent_input            : ComfyUI LATENT dictionary containing the initial latent tensor to be denoised.
-                                   Includes keys such as "samples", and optional "noise_mask" or "batch_index".
-                                   El elemento "samples" debería ser un tensor de forma (B, C, H, W).
-        model                   : The ComfyUI MODEL object used for the denoising process.
-        positive                : Positive conditioning applied during denoising.
-        seed                    : Seed for the deterministic random number generator used throughout sampling.
-        steps                   : Total number of denoising steps; used internally to calculate sigma values.
-        initial_noise_bias_level: The proportion of the estimated noise bias to apply before the first step.
-                                   0.0 = no bias applied; 1.0 = 100% of the estimated noise bias applied.
-        initial_noise_overdose  : The level of over-amplitude in the initial noise scale.
-                                   0.0 = default scale; positive values increase scale (e.g., 0.1 = 10% increase);
-                                   negative values decrease scale (e.g., -0.1 = 10% decrease).
-        noise_est_sample_size   : The size in pixels for initial noise estimation.
-                                   Accepts string input (e.g., "512px"). If `None`, the size is derived from
-                                   `latent_sample_scales[0]` will be used.
-        latent_sample_scales    : A tuple of scale factors for the latent sample across stages:
-                                    - [0] = scale for initial (and optional) noise estimation.
-                                    - [1] = scale for the first stage.
-                                    - [2] = scale for the second stage.
-        sigma_preset_name       : Name of a predefined sigma schedule (e.g. "alpha", "bravo").
-                                   Defaults to `None` (uses the standard schedule).
-        sigma_offsets           : Optional list of offsets to apply to the calculated sigma values.
-        sigma_limits            : Optional tuple defining the minimum and maximum limits for sigma values.
-        sigma_step_range        : Optional tuple with the range of steps that will actually be performed.
-        start_with_noise        : If `True` (default), injects noise at the start. Set to `False` to preserve
-                                   existing noise from previous processes.
-        end_with_denoise        : If `True` (default), zeros out residual noise at the end. Set to `False` to
-                                   maintain noise for subsequent processes.
-        positive_stg2_preproc   : Optional positive conditioning for stage two preprocessing.
-                                   Defaults to `None` (uses main positive conditioning).
-        positive_stg2           : Optional positive conditioning for stage two.
-                                   Defaults to `None` (uses main positive conditioning).
-        positive_stg3           : Optional positive conditioning for stage three.
-                                   Defaults to `None` (uses stage two conditioning).
-        stage2_scramble         : If `True`, enables latent image scrambling at the start of stage two to
-                                   increase compositional variety without altering style.
-        stage2_scramble_counts  : Optional tuple of four signed integers (left, top, right, bottom) that determine
-                                   the amount of steps for the latent scrambling. Zero values mean "skip that side",
-                                   positive values add normal fragments from that side, while negative values add
-                                   randomly flipped fragments.
-                                   If this parameter is (0,0,0,0), no scrambling is performed even if `stage2_scramble=True`.
-                                   If this parameter is None (default), the amount of steps is pseudo-randomly
-                                   determined when `stage2_scramble=True`.
-        stage2_preproc_steps    : Number of preprocessing steps in stage two to improve coherence and reduce
-                                   hallucinations. Defaults to 0.
-        extra_noise_freqs       : Optional frequencies at which additional noise is injected into the latent image
-                                   during each stage. The first two values correspond to stage1 and stage2, while all
-                                   following values correspond to stage3. If `None` (default), no extra noise is injected.
-                                   These frequencies determine the granularity of noise injection.
-                                   For example, a value of 1024 means noise is injected into every pixel, while a
-                                   value of 512 means noise is injected every second pixel, with intermediate pixels
-                                   being interpolated. Lower frequency values result in smoother noise transitions
-                                   across the image.
-        extra_noise_scales      : Optional scales for extra noise injected into the latent image in each stage.
-                                   The first two values correspond to stage1 and stage2, while all following
-                                   values correspond to stage3. If `None` (default), no extra noise is injected.
-        samplers                : Optional tuple of sampler names or KSAMPLER objects for each stage.
-                                   Defaults to `None` (uses "euler" for all stages).
-        progress_preview        : A `ProgressPreview` object to track and display sampling progress.
+        latent_input             : ComfyUI LATENT dictionary containing the initial latent tensor to be denoised.
+                                    Includes keys such as "samples", and optional "noise_mask" or "batch_index".
+                                    The "samples" element should be a tensor of shape (B, C, H, W).
+        model                    : The ComfyUI MODEL object used for the denoising process.
+        positive                 : Positive conditioning applied during denoising.
+        seed                     : Seed for the deterministic random number generator used throughout sampling.
+        steps                    : Total number of denoising steps; used internally to calculate sigma values.
+        initial_noise_bias_level : The proportion of the estimated noise bias to apply before the first step.
+                                    0.0 = no bias applied; 1.0 = 100% of the estimated noise bias applied.
+        initial_noise_overdose   : The level of over-amplitude in the initial noise scale.
+                                    0.0 = default scale; positive values increase scale (e.g., 0.1 = 10% increase);
+                                    negative values decrease scale (e.g., -0.1 = 10% decrease).
+        noise_est_sample_size    : DEPRECATED: use `latent_sample_scales[0]` instead.
+                                    The size in pixels for initial noise estimation.
+                                    Accepts string input (e.g., "512px"). If `None`, the size is derived from
+                                    `latent_sample_scales[0]`.
+        latent_sample_scales     : A tuple of scale factors for the latent sample across stages:
+                                     - [0] = scale for initial/optional noise estimation. (replaces `noise_est_sample_size`)
+                                     - [1] = scale for the first stage.
+                                     - [2] = scale for the second stage.
+        sigma_preset_name        : Name of a predefined sigma schedule (e.g. "alpha", "bravo").
+                                    Defaults to `None` (which uses the "alpha" preset).
+        sigma_offsets            : Optional list of offsets to apply to the calculated sigma values.
+        sigma_limits             : Optional tuple defining the minimum and maximum limits for sigma values.
+                                    When the upper limit is below 1.0 (equivalent to a "denoising strength"
+                                    below 1.0 in ComfyUI), the process is treated as inpainting: stages 1 and 2
+                                    are merged into a single stage, and all stage-2 "creativity" features
+                                    (scramble, preproc) are silently disabled.
+        sigma_step_range         : Optional tuple with the range of steps that will actually be performed.
+        start_with_noise         : If `True` (default), injects noise at the start. Set to `False` to preserve
+                                    existing noise from previous processes.
+        end_with_denoise         : If `True` (default), zeros out residual noise at the end. Set to `False` to
+                                    maintain noise for subsequent processes.
+        positive_stg2_preproc    : Optional positive conditioning for stage two preprocessing.
+                                    Defaults to `None` (uses main positive conditioning).
+        positive_stg2            : Optional positive conditioning for stage two.
+                                    Defaults to `None` (uses main positive conditioning).
+        positive_stg3            : Optional positive conditioning for stage three.
+                                    Defaults to `None` (uses stage two conditioning).
+        stage2_scramble          : If `True`, enables latent image scrambling at the start of stage two to
+                                    increase compositional variety without altering style.
+        stage2_scramble_intensity: How strongly the scrambling is applied at the start of stage two.
+                                    Ranges from 0.0 to 1.0, where 0.0 disables the scrambling entirely and 1.0
+                                    fully replaces the latent with its scrambled version; values in between blend
+                                    the scrambled latent with the original one. Defaults to 1.0.
+        stage2_scramble_counts   : Optional tuple of four signed integers (left, top, right, bottom) that determine
+                                    the amount of steps for the latent scrambling. Zero values mean "skip that side",
+                                    positive values add normal fragments from that side, while negative values add
+                                    randomly flipped fragments.
+                                    If this parameter is (0,0,0,0), no scrambling is performed even if `stage2_scramble=True`.
+                                    If this parameter is None (default), the amount of steps is pseudo-randomly
+                                    determined when `stage2_scramble=True`.
+        stage2_preproc_steps     : Number of preprocessing steps in stage two to improve coherence and reduce
+                                    hallucinations. Defaults to 0.
+        extra_noise_freqs        : Optional frequencies at which additional noise is injected into the latent image
+                                    during each stage. The first two values correspond to stage1 and stage2, while all
+                                    following values correspond to stage3. If `None` (default), no extra noise is injected.
+                                    These frequencies determine the granularity of noise injection.
+                                    For example, a value of 1024 means noise is injected into every pixel, while a
+                                    value of 512 means noise is injected every second pixel, with intermediate pixels
+                                    being interpolated. Lower frequency values result in smoother noise transitions
+                                    across the image.
+        extra_noise_scales       : Optional scales for extra noise injected into the latent image in each stage.
+                                    The first two values correspond to stage1 and stage2, while all following
+                                    values correspond to stage3. If `None` (default), no extra noise is injected.
+        samplers                 : Optional tuple of sampler names or KSAMPLER objects for each stage.
+                                    Defaults to `None` (uses "euler" for all stages).
+        progress_preview         : A `ProgressPreview` object to track and display sampling progress.
 
     Returns:
         A ComfyUI LATENT dictionary containing the denoised output.
@@ -155,7 +164,7 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
     if len(sampler_objs) < 3:
         raise ValueError("If `samplers` parameter is specified, it should contain at least three valid samplers.")
 
-    # validate `inject_noise_freqs/scales`
+    # validate `extra_noise_freqs/scales`
     if extra_noise_freqs is not None:
         if not isinstance(extra_noise_freqs,tuple) or len(extra_noise_freqs) < 3:
             raise ValueError("`inject_noise_freqs` must be None or a tuple of at least 3 ints.")
@@ -297,66 +306,113 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
     """
     Executes a three-stage denoising process on the provided latent image.
 
+    The process is divided into three consecutive stages:
+      - Stage 1 works as a standard denoising process, always using the fixed `sigmas1` sequence.
+      - Stage 2 continues the denoising from a jump-back sigma sequence (`sigmas2`); at the
+        beginning of this stage is where the "creativity" features (latent scrambling and
+        coherence pre-processing) are applied.
+      - Stage 3 is a refining stage (`sigmas3`) that goes back to a higher sigma, re-adds noise and
+        denoises again to improve the final details.
+
     Args:
-        comfy_latent            : ComfyUI LATENT dict containing the initial latent tensor to be denoised.
-                                   Includes keys like "samples" and optional "noise_mask", "batch_index".
-        model                   : ComfyUI MODEL obj representing the model to use for denoising.
-        positive                : Positive prompt/conditioning applied to the model during denoising.
-        negative                : Negative prompt/conditioning applied to the model during denoising.
-        seed                    : Seed for the deterministic RNG used throughout the denoising process.
-        cfg                     : Classifier-free guidance scale that controls the influence of negative prompts.
-                                   A value of 1.0 means the negative prompt has no effect on generation.
-        sampler                 : ComfyUI object representing the sampler used for each denoising step.
-        sigmas1                 : Sigma values for the first stage of denoising. Can be a tensor, list, or None.
-        sigmas2                 : Sigma values for the second stage of denoising. Can be a tensor, list, or None.
-        sigmas3                 : Sigma values for the third stage of denoising. Can be a tensor, list, or None.
-        sigma_limits            : The range of sigma values where the denoising process should be performed.
-                                   Steps with sigmas outside this range will be ignored.
-                                   Can be a tuple or list of two floats, or None if all steps should be processed.
-        sigma_step_range        : The range of steps to be processed. Steps outside this range will be ignored.
-                                   Can be a tuple or list of two integers, or None if all steps should be processed.
-        start_with_noise        : If `True` (default), begins the denoising process by injecting noise.
-                                   Set to `False` to preserve noise from a previous process (chaining samplers).
-        end_with_denoise        : If `True` (default), ends the denoising process by zeroing out residual noise.
-                                   Set to `False` to preserve noise for a next process (chaining samplers).
-        positive_stg2_preproc   : Optional positive conditioning to be used in the second stage pre-processing.
-                                   If `None` (default), the main positive conditioning will be used.
-        positive_stg2           : Optional positive conditioning to be used in the second stage.
-                                   If `None` (default), the main positive conditioning will be used.
-        positive_stg3           : Optional positive conditioning to be used in the third stage.
-                                   If `None` (default), the second stage positive conditioning will be used.
-        initial_noise_bias_level: The proportion of the estimated noise bias to apply before the first denoising step.
-                                   0.0 = no noise bias applied
-                                   1.0 = using 100% of the estimated noise bias
-        initial_noise_overdose  : The level of over-amplitude in the initial noise scale.
-                                   0.0 = default noise amplitud scale;
-                                   positive values will increase the noise scale, e.g: 0.1 = 10% increment;
-                                   negative values will reduce the noise scale, e.g: -0.1 = 10% decrement.
-        noise_est_sample_size   : The size of the latent for initial noise estimation.
-                                   Must be a tuple (width, height) or None.
-                                   If `None`, the size of the latent input will be used.
-        extra_noise_freqs       : Optional frequencies at which additional noise is injected into the latent image
-                                   during each stage. The first two values correspond to stage1 and stage2, while all
-                                   following values correspond to stage3.
-                                   These frequencies determine the granularity of noise injection.
-                                   For example, a value of 1024 means noise is injected into every pixel, while a
-                                   value of 512 means noise is injected every second pixel, with intermediate pixels
-                                   being interpolated. Lower frequency values result in smoother noise transitions
-                                   across the image.
-        extra_noise_scales      : Optional scales for extra noise injected into the latent image in each stage.
-                                   The first two values correspond to stage1 and stage2, while all following
-                                   values correspond to stage3.
-        stage2_scramble_counts  : Optional tuple of four signed integers (left, top, right, bottom) that determine
-                                   the amount of steps for the latent scrambling. Zero values mean "skip that side",
-                                   positive values add normal fragments from that side, while negative values add
-                                   randomly flipped fragments.
-                                   If this parameter is (0,0,0,0) (default), no scrambling is performed.
-        stage2_preproc_steps    : Optional number of steps to be performed as preprocessing in the second stage.
-                                   This can improve coherence and reduce hallucinations.
-                                   If zero (default), no preprocessing is performed.
-        progress_preview        : A `ProgressPreview` object for displaying progress during the denoising process.
+        comfy_latent             : ComfyUI LATENT dict containing the initial latent tensor to be denoised.
+                                    Includes keys like "samples" and optional "noise_mask", "batch_index".
+        model                    : ComfyUI MODEL obj representing the model to use for denoising.
+        positive                 : Positive prompt/conditioning applied to the model during denoising.
+        negative                 : Negative prompt/conditioning applied to the model during denoising.
+                                    NOTE: z-image turbo is a cfg-distilled model that requires CFG=1.0, so the
+                                    caller passes the `positive` conditioning here for simplicity.
+        seed                     : Seed for the deterministic RNG used throughout the denoising process.
+                                    Each stage derives its own noise seed from this value, because giving
+                                    every stage its own seed helps improve the final quality.
+        cfg                      : Classifier-free guidance scale that controls the influence of negative prompts.
+                                    A value of 1.0 means the negative prompt has no effect on generation.
+        samplers                 : Tuple of `KSAMPLER` objects, one per stage. The first sampler is also used as
+                                    the fallback for the initial noise estimation and for any stage that does not
+                                    have a sampler assigned.
+        sigmas1                  : Sigma values for the first stage of denoising. Can be a tensor, list, or None.
+                                    If `None`, the first stage is skipped.
+        sigmas2                  : Sigma values for the second stage of denoising. Can be a tensor, list, or None.
+                                    If `None`, the second stage is skipped.
+        sigmas3                  : Sigma values for the third stage of denoising. Can be a tensor, list, or None.
+                                    If `None`, the third stage is skipped.
+        sigma_limits             : The range of sigma values where the denoising process should be performed.
+                                    Steps with sigmas outside this range will be ignored.
+                                    Can be a tuple or list of two floats, or None if all steps should be processed.
+                                    When the upper limit is below 1.0 (equivalent to a "denoising strength" below
+                                    1.0 in ComfyUI), the process is treated as inpainting: stages 1 and 2 are
+                                    merged into a single stage and all stage-2 "creativity" features
+                                    (scramble, preproc) are silently disabled.
+        sigma_step_range         : The range of steps to be processed, as [start_step, end_step).
+                                    Steps outside this range will be ignored.
+                                    Can be a tuple or list of two integers, or None if all steps should be processed.
+        start_with_noise         : If `True` (default), begins the denoising process by injecting noise.
+                                    Set to `False` to preserve noise from a previous process (chaining samplers).
+        end_with_denoise         : If `True` (default), ends the denoising process by zeroing out residual noise.
+                                    Set to `False` to preserve noise for a next process (chaining samplers).
+        positive_stg2_preproc    : Optional positive conditioning to be used in the second stage pre-processing.
+                                    If `None` (default), the main positive conditioning will be used.
+        positive_stg2            : Optional positive conditioning to be used in the second stage.
+                                    If `None` (default), the main positive conditioning will be used.
+        positive_stg3            : Optional positive conditioning to be used in the third stage.
+                                    If `None` (default), the second stage positive conditioning will be used.
+        initial_noise_bias_level : The proportion of the estimated noise bias to apply before the first denoising step.
+                                    0.0 = no noise bias applied
+                                    1.0 = using 100% of the estimated noise bias
+                                    The bias is estimated only when the first stage starts from the beginning of
+                                    the sigma table and this value is different from zero.
+        initial_noise_overdose   : The level of over-amplitude in the initial noise scale.
+                                    0.0 = default noise amplitud scale;
+                                    positive values will increase the noise scale, e.g: 0.1 = 10% increment;
+                                    negative values will reduce the noise scale, e.g: -0.1 = 10% decrement.
+        noise_est_sample_size    : The size of the latent for initial noise estimation.
+                                    Must be a tuple (width, height) or None.
+                                    If `None`, the size of the latent input will be used.
+        latent_sample_scales     : A tuple of three scale factors used to resize the latent at each stage:
+                                    - [0] = scale for the initial/optional noise estimation.
+                                    - [1] = scale for the first stage.
+                                    - [2] = scale for the second stage.
+                                    The third stage always uses the original latent size.
+                                    If the scale of stage 1 differs from the scale of stage 2, a full denoise is
+                                    forced between both stages.
+        extra_noise_freqs        : Optional frequencies at which additional noise is injected into the latent image
+                                    during each stage. The first two values correspond to stage1 and stage2, while all
+                                    following values correspond to stage3.
+                                    These frequencies determine the granularity of noise injection.
+                                    For example, a value of 1024 means noise is injected into every pixel, while a
+                                    value of 512 means noise is injected every second pixel, with intermediate pixels
+                                    being interpolated. Lower frequency values result in smoother noise transitions
+                                    across the image.
+        extra_noise_scales       : Optional scales for extra noise injected into the latent image in each stage.
+                                    The first two values correspond to stage1 and stage2, while all following
+                                    values correspond to stage3.
+        stage2_scramble_counts   : Optional tuple of four signed integers (left, top, right, bottom) that determine
+                                    the amount of steps for the latent scrambling. Zero values mean "skip that side",
+                                    positive values add normal fragments from that side, while negative values add
+                                    randomly flipped fragments.
+                                    If this parameter is (0,0,0,0) (default), no scrambling is performed.
+        stage2_scramble_intensity: How strongly the scrambling is applied at the start of stage two.
+                                    Ranges from 0.0 to 1.0, where 0.0 disables the scrambling entirely and 1.0
+                                    fully replaces the latent with its scrambled version; values in between blend
+                                    the scrambled latent with the original one. Defaults to 1.0.
+        stage2_preproc_steps     : Optional number of steps to be performed as preprocessing in the second stage.
+                                    This can improve coherence and reduce hallucinations.
+                                    If zero (default), no preprocessing is performed.
+        progress_preview         : A `ProgressPreview` object for displaying progress during the denoising process.
+
     Returns:
         A dictionary with the updated latent image data after all three denoising stages.
+
+    Notes:
+        - Stages 1 and 2 normally operate as a single continuous denoising process; however, a full denoise is
+          forced between them whenever any "creativity" feature is enabled (scramble or pre-processing) or when
+          the latent size of stage 1 differs from the latent size of stage 2, since those processes must be
+          applied to a noise-free latent.
+        - When the maximum value of `sigma_limits` is below 1.0, the process is considered inpainting and the
+          stages 1 and 2 are merged, disabling all stage-2 "creativity" features.
+        - Each stage resizes the latent to the size defined by `latent_sample_scales` before denoising it.
+        - Stage 1 uses `seed` as noise seed, stage 2 uses `seed+16`, and stage 3 always uses a fixed noise seed
+          (696969) with a noise scale of 1.0.
     """
     SIGMA_START     = 1.0
     DEFAULT_SAMPLER = samplers[0] #<< should `DEFAULT_SAMPLER` be fixed to euler?
@@ -782,7 +838,7 @@ def _iterative_denoising(latents     : torch.Tensor,
                                Can be a tensor, scalar, or None.
                                If tensor, it must have shape [batch_size, channels, 1, 1].
         noise_bias          : The constant bias applied to the initial noise.
-                               (where 0.0 = no-bias; 1.0 = are you creazy??!; None = no-bias)
+                               (where 0.0 = no-bias; 1.0 = are you crazy??!; None = no-bias)
                                Can be a tensor, scalar, or None.
                                If tensor, it must have shape [batch_size, channels, 1, 1].
         noise_mask          : Optional tensor containing the inpainting mask.
@@ -791,21 +847,25 @@ def _iterative_denoising(latents     : torch.Tensor,
                                for every image in the batch. Repetitions are allowed; repeated indices
                                yield identical noise for those images. If `None` or empty, every sample
                                receives independent noise.
-        extra_noise_freq    : Optional frequency at which additional noise is injected into the latent image.
-                               These frequencies determine the granularity of noise injection. For example, a
-                               value of 1024 means noise is injected into every pixel, while a value of 512
-                               means noise is injected every second pixel, with intermediate pixels being
-                               interpolated. Lower frequency values result in smoother noise transitions
-                               across the image. A value of zero means no noise is injected.
-        extra_noise_scale   : Optional scale of the extra noise injected into the latent image. A value
-                               of 0.0 means no noise is injected.
+        extra_noise_freqs   : Optional frequencies of the extra noise injected into the latent before starting
+                               the denoising process. These frequencies determine the granularity of the injected
+                               noise. For example, a value of 1024 means noise is injected into every pixel,
+                               while a value of 512 means noise is injected every second pixel, with intermediate
+                               pixels being interpolated. Lower frequency values result in smoother noise
+                               transitions across the image. (This parameter works together with `extra_noise_scales`)
+        extra_noise_scales  : Optional intensities of the extra noise injected into the latent before starting
+                               the denoising process. This parameter works together with `extra_noise_freqs`, each
+                               value sets the intensity of the noise for the frequency at the same position.
+                               A value of 0.0 means no noise is injected at that frequency.
         fix_empty_latent    : If True, fixes empty latent images to have the shape required for the model,
+                               using `comfy.sample.fix_empty_latent_channels(..)`. Defaults to `True`.
         keep_masked_area    : If True, the masked area of the latent image will be kept unchanged.
                                Comfyui tries to keep masked area unchanged when there's a mask active
                                but activating this flag we're sure that no change will happen at all.
         force_final_denoise : If `True`, forces the final denoising step to zero out residual noise,
                                use `False` (default) for chaining samplers to preserve noise for the next stage.
-        progress_preview    : Optional callback for tracking progress. Defaults to None.
+        progress_preview    : Optional `ProgressPreview` object used to track and display the sampling
+                               progress of this denoising process. Defaults to `None` (no progress reporting).
 
     Returns:
         A tensor with the updated latent image data after denoising,
@@ -813,6 +873,9 @@ def _iterative_denoising(latents     : torch.Tensor,
     Notes:
         - The noise initially added has the amplitude of `noise_scale` and the bias from `noise_bias`.
           If noise_scale and noise_bias are both 0.0, no noise will be added.
+        - The `progress_preview` object is wrapped internally as the callback passed to
+          `comfy.sample.sample_custom(..)`, so the progress reported by comfyui is scaled to
+          the 0-100 range of the parent progress preview.
     """
 
     # if sigmas is a list then convert it to tensor
