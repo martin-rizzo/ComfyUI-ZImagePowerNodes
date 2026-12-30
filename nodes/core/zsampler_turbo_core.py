@@ -19,6 +19,7 @@ import comfy.sampler_helpers
 from comfy.samplers import KSAMPLER
 from typing         import Final, Any, TypeAlias, cast
 from .progress_bar  import ProgressPreview
+from .system        import debug_print
 from .zsampler_turbo_corehelp import sampler_from_name, \
                                      generate_noise, \
                                      inject_freq_noise, \
@@ -69,6 +70,8 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
                         extra_noise_freqs        : tuple[int  ,...] | None                 = None,
                         extra_noise_scales       : tuple[float,...] | None                 = None,
                         samplers                 : tuple[str|object, ...] | None           = None,
+                        samplers_b               : tuple[str|object, ...] | None           = None,
+                        samplers_b_start_step    : int                                     = 9999,
                         progress_preview         : ProgressPreview
                         ) -> dict[str, Any]:
     """
@@ -140,8 +143,17 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
         extra_noise_scales       : Optional scales for extra noise injected into the latent image in each stage.
                                     The first two values correspond to stage1 and stage2, while all following
                                     values correspond to stage3. If `None` (default), no extra noise is injected.
-        samplers                 : Optional tuple of sampler names or KSAMPLER objects for each stage.
-                                    Defaults to `None` (uses "euler" for all stages).
+        samplers                 : Optional tuple of sampler names (or KSAMPLER objects), one per stage
+                                    (stage 1, stage 2 and stage 3); any stage missing from the tuple falls
+                                    back to the "euler" sampler.
+                                    Defaults to `None`, which uses "euler" for all stages.
+        samplers_b               : Optional tuple of sampler names (or KSAMPLER objects), one per stage, used as
+                                    alternative samplers for the final part of the diffusion process, from the step
+                                    given by `samplers_b_start_step` onwards.
+                                    Defaults to `None`, which means no alternative sampler is used.
+        samplers_b_start_step    : The step index at which `samplers_b` takes over from the main samplers; every step
+                                    after this index is denoised with `samplers_b`.
+                                    Defaults to 9999 (effectively disabling the alternative sampler).
         progress_preview         : A `ProgressPreview` object to track and display sampling progress.
 
     Returns:
@@ -154,15 +166,18 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
     if latent_sample_scales is None:
         latent_sample_scales = (1.0, 1.0, 1.0)
 
-    ## if no sampler was specified, we use "euler" in each stage
-    if samplers is None:
-       samplers = ("euler", "euler", "euler")
-
     # convert sampler names to sampler objects,
-    # ensuring that at least three samplers were provided
-    sampler_objs = tuple( sampler_from_name(s) if isinstance(s,str) else cast(KSAMPLER,s) for s in samplers )
-    if len(sampler_objs) < 3:
-        raise ValueError("If `samplers` parameter is specified, it should contain at least three valid samplers.")
+    sampler_objs   : tuple[KSAMPLER, ...] | None = None
+    sampler_objs_b : tuple[KSAMPLER, ...] | None = None
+    if isinstance(samplers, (tuple,list)):
+        sampler_objs   = tuple( sampler_from_name(s) if isinstance(s,str) else cast(KSAMPLER,s) for s in samplers )
+    if isinstance(samplers_b, (tuple,list)):
+        sampler_objs_b = tuple( sampler_from_name(s) if isinstance(s,str) else cast(KSAMPLER,s) for s in samplers_b )
+
+    #if sampler_objs is not None and len(sampler_objs) < 3:
+    #    logger.warning("")
+    #if sampler_objs_b is not None and len(sampler_objs_b) < 3:
+    #    logger.warning("")
 
     # validate `extra_noise_freqs/scales`
     if extra_noise_freqs is not None:
@@ -251,6 +266,8 @@ def zsampler_turbo_core(latent_input             : ComfyLatent,
                                      seed                     = seed,
                                      cfg                      = 1.0,
                                      samplers                 = sampler_objs,
+                                     samplers_b               = sampler_objs_b,
+                                     samplers_b_start         = samplers_b_start_step,
                                      sigmas1                  = sigmas1,
                                      sigmas2                  = sigmas2,
                                      sigmas3                  = sigmas3,
@@ -281,7 +298,9 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                               *,
                               seed                     : int,
                               cfg                      : float,
-                              samplers                 : tuple[KSAMPLER, ...],
+                              samplers                 : tuple[KSAMPLER, ...] | None,
+                              samplers_b               : tuple[KSAMPLER, ...] | None,
+                              samplers_b_start         : int,
                               sigmas1                  : torch.Tensor | list | tuple | None,
                               sigmas2                  : torch.Tensor | list | tuple | None,
                               sigmas3                  : torch.Tensor | list | tuple | None,
@@ -327,9 +346,17 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                                     every stage its own seed helps improve the final quality.
         cfg                      : Classifier-free guidance scale that controls the influence of negative prompts.
                                     A value of 1.0 means the negative prompt has no effect on generation.
-        samplers                 : Tuple of `KSAMPLER` objects, one per stage. The first sampler is also used as
-                                    the fallback for the initial noise estimation and for any stage that does not
-                                    have a sampler assigned.
+        samplers                 : Optional tuple of `KSAMPLER` objects, one per stage (stage 1, stage 2 and stage 3);
+                                    any stage missing from the tuple falls back to the "euler" sampler.
+                                    `None` = use the "euler" sampler for all three stages.
+        samplers_b               : Optional tuple of `KSAMPLER` objects, one per stage, used as alternative samplers
+                                    for the final part of the diffusion process, from the step given by
+                                    `samplers_b_start` onwards. Any stage missing from the tuple keeps using the
+                                    main sampler for that stage. `None` = no alternative sampler is used.
+        samplers_b_start         : The step index at which `samplers_b` takes over from the main samplers; every step
+                                    after this index is denoised with `samplers_b`. It is safe to use values outside
+                                    the range of the total number of steps: for example, 9999 disables the alternative
+                                    samplers entirely.
         sigmas1                  : Sigma values for the first stage of denoising. Can be a tensor, list, or None.
                                     If `None`, the first stage is skipped.
         sigmas2                  : Sigma values for the second stage of denoising. Can be a tensor, list, or None.
@@ -415,13 +442,13 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
           (696969) with a noise scale of 1.0.
     """
     SIGMA_START     = 1.0
-    DEFAULT_SAMPLER = samplers[0] #<< should `DEFAULT_SAMPLER` be fixed to euler?
+    DEFAULT_SAMPLER = samplers[0] if samplers is not None else sampler_from_name("euler")
 
     # calculate the latent size for each stage
     stage3_latent_size = get_latent_size(comfy_latent) or (1024, 1024)
-    stage2_latent_size = calc_sample_size(stage3_latent_size, scale=latent_sample_scales[2])
-    stage1_latent_size = calc_sample_size(stage3_latent_size, scale=latent_sample_scales[1])
-    stage0_latent_size = calc_sample_size(stage3_latent_size, scale=latent_sample_scales[0])
+    stage2_latent_size = _calc_sample_size(stage3_latent_size, scale=latent_sample_scales[2])
+    stage1_latent_size = _calc_sample_size(stage3_latent_size, scale=latent_sample_scales[1])
+    stage0_latent_size = _calc_sample_size(stage3_latent_size, scale=latent_sample_scales[0])
 
     # force all conditioning to be valid
     #  - if positive cond for stage-2-preprocessing is not provided, it will be the same as main conditioning
@@ -449,19 +476,21 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
     # be applied to a noise-free latent
     force_denoise_stg1_stg2 = is_stg2_scramble_enabled or is_stg2_preproc_enabled or stage1_latent_size != stage2_latent_size
 
-
     # store the stage1 & stage3 sigmas to later evaluate if it was truncated
     original_sigmas1 = sigmas1
     original_sigmas3 = sigmas3
 
+    # calcular el step al cual comienza cada stage.
+    # Ej: `stage2_base_step` es el numero de step within the complete schedule donde comienza la stage2
+    stage1_base_step = 0
+    stage2_base_step = stage1_base_step + _num_steps(sigmas1)
+    stage3_base_step = stage2_base_step + _num_steps(sigmas2)
+
     # truncate the sigmas to the specified range of steps. [start_step, end_step)
     if isinstance(sigma_step_range, (list,tuple)):
-        i0 = 0
-        i1 = i0 + _num_steps(sigmas1)
-        i2 = i1 + _num_steps(sigmas2)
-        sigmas1 = truncate_sigmas_by_step_range(sigmas1, sigma_step_range, first_sigma_step=i0)
-        sigmas2 = truncate_sigmas_by_step_range(sigmas2, sigma_step_range, first_sigma_step=i1)
-        sigmas3 = truncate_sigmas_by_step_range(sigmas3, sigma_step_range, first_sigma_step=i2)
+        sigmas1 = truncate_sigmas_by_step_range(sigmas1, sigma_step_range, base_step=stage1_base_step)
+        sigmas2 = truncate_sigmas_by_step_range(sigmas2, sigma_step_range, base_step=stage2_base_step)
+        sigmas3 = truncate_sigmas_by_step_range(sigmas3, sigma_step_range, base_step=stage3_base_step)
 
     # truncate the sigmas to the specified range of values. [lower_value, upper_value]
     if isinstance(sigma_limits, (list,tuple)):
@@ -488,13 +517,12 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
         sigmas1 = merge_sigmas(sigmas1, sigmas2)
         sigmas2 = None
 
-
     # calculate the progress level for each step
-    progE = 0
-    prog1 = progE + 1
+    prog1 = 0
     prog2 = prog1 + _num_steps(sigmas1)
     prog3 = prog2 + _num_steps(sigmas2)
     total = prog3 + _num_steps(sigmas3)
+
 
 
     #-- ESTIMATE THE INITIAL NOISE -----------------------
@@ -515,19 +543,26 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
     # user has specified a non-zero level for the initial noise bias.
     if stage1_starts_from_beginning and (initial_noise_bias_level != 0):
         if sigmas1 is not None:
+
+            # agrega un step al calculo de progreso por la estimacion del initial noise
+            prog1 += 1 ; prog2 += 1 ; prog3 += 1 ; total += 1
+
+            # estimar el initial noise
             bias, scale = estimate_initial_noise_features(
                             comfy_latent, model, positive, negative,
                             seed         = seed,
-                            sampler      = samplers[0] if len(samplers) > 0 else DEFAULT_SAMPLER,
+                            sampler      = samplers[0] if samplers and len(samplers)>0 else DEFAULT_SAMPLER,
                             sigmas       = [SIGMA_START, sigmas1[0]],
                             sample_size  = noise_est_sample_size or stage0_latent_size,
                             sample_bias  = 0.0,
                             sample_scale = 1.0,
                             progress_preview = ProgressPreview( 100,
-                                parent=(progress_preview, 100*progE//total, 100*prog1//total) ),
+                                parent=(progress_preview, 0, 100*prog1/total)),
                             )
             initial_noise_bias = (bias / scale).clamp(-0.005, 0.005)
             initial_noise_bias *= initial_noise_bias_level
+
+
 
     #-- THREE-STAGE PROCESS -------------------------------
     if sigmas1 is not None:
@@ -537,7 +572,10 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
         comfy_latent = _stage1_core(comfy_latent, model, positive, negative,
                         cfg                 = cfg,
                         sigmas              = sigmas1,
-                        sampler             = samplers[0] if len(samplers) > 0 else DEFAULT_SAMPLER,
+                        sampler             = samplers[0]   if samplers   and len(samplers)>0   else DEFAULT_SAMPLER,
+                        sampler_b           = samplers_b[1] if samplers_b and len(samplers_b)>0 else None,
+                        sampler_b_start     = samplers_b_start,
+                        base_step           = stage1_base_step,
                         add_noise           = (is_first_stage and start_with_noise),
                         force_final_denoise = (is_last_stage  and end_with_denoise) or force_denoise_stg1_stg2,
                         noise_seed          = seed,
@@ -546,7 +584,7 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                         extra_noise_freqs   = extra_noise_freqs [0],
                         extra_noise_scales  = extra_noise_scales[0],
                         progress_preview = ProgressPreview( 100,
-                            parent=(progress_preview, 100*prog1//total, 100*prog2//total)),
+                            parent=(progress_preview, 100*prog1/total, 100*prog2/total)),
                         )
 
     if sigmas2 is not None:
@@ -556,7 +594,10 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
         comfy_latent = _stage2_core(comfy_latent, model, positive_stg2, negative,
                         cfg                 = cfg,
                         sigmas              = sigmas2,
-                        sampler             = samplers[1] if len(samplers) > 1 else DEFAULT_SAMPLER,
+                        sampler             = samplers[1]   if samplers   and len(samplers)>1   else DEFAULT_SAMPLER,
+                        sampler_b           = samplers_b[1] if samplers_b and len(samplers_b)>1 else None,
+                        sampler_b_start     = samplers_b_start,
+                        base_step           = stage2_base_step,
                         add_noise           = (is_first_stage and start_with_noise) or force_denoise_stg1_stg2,
                         force_final_denoise = (is_last_stage  and end_with_denoise),
                         noise_seed          = seed+16,
@@ -569,7 +610,7 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                         preproc_steps       = stage2_preproc_steps if is_stg2_preproc_enabled else 0,
                         preproc_positive    = positive_stg2_preproc,
                         progress_preview = ProgressPreview( 100,
-                            parent=(progress_preview, 100*prog2//total, 100*prog3//total)),
+                            parent=(progress_preview, 100*prog2/total, 100*prog3/total)),
                         )
 
     if sigmas3 is not None:
@@ -579,7 +620,10 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
         comfy_latent = _stage3_core(comfy_latent, model, positive_stg3, negative,
                         cfg                 = cfg,
                         sigmas              = sigmas3,
-                        sampler             = samplers[2] if len(samplers) > 2 else DEFAULT_SAMPLER,
+                        sampler             = samplers[2]   if samplers   and len(samplers)>2   else DEFAULT_SAMPLER,
+                        sampler_b           = samplers_b[2] if samplers_b and len(samplers_b)>2 else None,
+                        sampler_b_start     = samplers_b_start,
+                        base_step           = stage3_base_step,
                         add_noise           = (is_first_stage and start_with_noise) or stage3_start_from_beginning,
                         force_final_denoise = (is_last_stage  and end_with_denoise),
                         noise_seed          = 696969,
@@ -588,7 +632,7 @@ def execute_3_stage_denoising(comfy_latent: ComfyLatent,
                         extra_noise_freqs   = extra_noise_freqs [2:],
                         extra_noise_scales  = extra_noise_scales[2:],
                         progress_preview = ProgressPreview( 100,
-                            parent=(progress_preview, 100*prog3//total, 100*total//total)),
+                            parent=(progress_preview, 100*prog3/total, 100*total/total)),
                         )
     return comfy_latent
 
@@ -603,6 +647,9 @@ def _stage1_core(comfy_latent : ComfyLatent,
                  cfg                 : float,
                  sigmas              : torch.Tensor,
                  sampler             : comfy.samplers.KSAMPLER,
+                 sampler_b           : comfy.samplers.KSAMPLER | None,
+                 sampler_b_start     : int,
+                 base_step           : int,
                  add_noise           : bool,
                  force_final_denoise : bool,
                  noise_seed          : int,
@@ -617,22 +664,25 @@ def _stage1_core(comfy_latent : ComfyLatent,
     noise_mask    : torch.Tensor | None = comfy_latent.get("noise_mask")
     batch_subseeds: list[int]| None     = comfy_latent.get("batch_index")
 
-    latents = _iterative_denoising(latents, model, positive, negative,
-                                   cfg                 = cfg,
-                                   sigmas              = sigmas,
-                                   sampler             = sampler,
-                                   noise_scale         = noise_scale if add_noise else 0,
-                                   noise_bias          = noise_bias  if add_noise else 0,
-                                   noise_mask          = noise_mask,
-                                   noise_seed          = noise_seed,
-                                   batch_subseeds      = batch_subseeds,
-                                   extra_noise_freqs   = extra_noise_freqs,
-                                   extra_noise_scales  = extra_noise_scales,
-                                   fix_empty_latent    = True,
-                                   keep_masked_area    = True,
-                                   force_final_denoise = force_final_denoise,
-                                   progress_preview = progress_preview
-                                   )
+    latents = _custom_denoising(latents, model, positive, negative,
+                                cfg                 = cfg,
+                                sigmas              = sigmas,
+                                sampler             = sampler,
+                                sampler_b           = sampler_b,
+                                sampler_b_start     = sampler_b_start,
+                                base_step           = base_step,
+                                noise_scale         = noise_scale if add_noise else 0,
+                                noise_bias          = noise_bias  if add_noise else 0,
+                                noise_mask          = noise_mask,
+                                noise_seed          = noise_seed,
+                                batch_subseeds      = batch_subseeds,
+                                extra_noise_freqs   = extra_noise_freqs,
+                                extra_noise_scales  = extra_noise_scales,
+                                fix_empty_latent    = True,
+                                keep_masked_area    = True,
+                                force_final_denoise = force_final_denoise,
+                                progress_preview = progress_preview
+                                )
 
     comfy_latent = comfy_latent.copy()
     comfy_latent["samples"] = latents
@@ -647,6 +697,9 @@ def _stage2_core(comfy_latent : ComfyLatent,
                  cfg                 : float,
                  sigmas              : torch.Tensor,
                  sampler             : comfy.samplers.KSAMPLER,
+                 sampler_b           : comfy.samplers.KSAMPLER | None,
+                 sampler_b_start     : int,
+                 base_step           : int,
                  add_noise           : bool,
                  force_final_denoise : bool,
                  noise_seed          : int,
@@ -711,23 +764,26 @@ def _stage2_core(comfy_latent : ComfyLatent,
     # if requested, run preprocess sampling steps with high sigmas (0.949)
     # to try and give more coherence to the image
     for i in range(preproc_steps):
-        latents = _iterative_denoising(latents, model, preproc_positive, preproc_negative,
-                                       cfg                 = cfg,
-                                       sigmas              = torch.tensor( (0.949, 0.000 ) ) if i==0 else sigmas[:2],
-                                       sampler             = sampler,
-                                       noise_scale         = original_noise_scale if add_noise else 0,
-                                       noise_bias          = original_noise_bias  if add_noise else 0,
-                                       noise_mask          = noise_mask,
-                                       noise_seed          = noise_seed + i,
-                                       batch_subseeds      = batch_subseeds,
-                                       extra_noise_freqs   = 1024 if i==0 else 0,  # 64
-                                       extra_noise_scales  =  0.8 if i==0 else 0,  # 4.0
-                                       fix_empty_latent    = True,
-                                       keep_masked_area    = True,
-                                       force_final_denoise = True,
-                                       progress_preview    = ProgressPreview(100,
-                                            parent=(progress_preview, 100*prog[i]/total, 100*prog[i+1]/total))
-                                       )
+        latents = _custom_denoising(latents, model, preproc_positive, preproc_negative,
+                                    cfg                 = cfg,
+                                    sigmas              = torch.tensor( (0.949, 0.000 ) ) if i==0 else sigmas[:2],
+                                    sampler             = sampler,
+                                    sampler_b           = sampler_b,
+                                    sampler_b_start     = sampler_b_start,
+                                    base_step           = base_step,
+                                    noise_scale         = original_noise_scale if add_noise else 0,
+                                    noise_bias          = original_noise_bias  if add_noise else 0,
+                                    noise_mask          = noise_mask,
+                                    noise_seed          = noise_seed + i,
+                                    batch_subseeds      = batch_subseeds,
+                                    extra_noise_freqs   = 1024 if i==0 else 0,  # 64
+                                    extra_noise_scales  =  0.8 if i==0 else 0,  # 4.0
+                                    fix_empty_latent    = True,
+                                    keep_masked_area    = True,
+                                    force_final_denoise = True,
+                                    progress_preview    = ProgressPreview(100,
+                                        parent=(progress_preview, 100*prog[i]/total, 100*prog[i+1]/total))
+                                    )
         # after the first iteration,
         # all other iterations (including the one outside the loop) should add noise
         add_noise   = True
@@ -736,23 +792,26 @@ def _stage2_core(comfy_latent : ComfyLatent,
 
     # == DEFAULT SAMPLING ==
     # always run the sampler using the original sigmas
-    latents = _iterative_denoising(latents, model, positive, negative,
-                                    cfg                 = cfg,
-                                    sigmas              = sigmas,
-                                    sampler             = sampler,
-                                    noise_scale         = noise_scale if add_noise else 0,
-                                    noise_bias          = noise_bias  if add_noise else 0,
-                                    noise_mask          = noise_mask,
-                                    noise_seed          = noise_seed + preproc_steps,
-                                    batch_subseeds      = batch_subseeds,
-                                    extra_noise_freqs   = extra_noise_freqs,
-                                    extra_noise_scales  = extra_noise_scales,
-                                    fix_empty_latent    = True,
-                                    keep_masked_area    = True,
-                                    force_final_denoise = force_final_denoise,
-                                    progress_preview    = ProgressPreview(100,
-                                            parent=(progress_preview, 100*prog[-2]/total, 100*prog[-1]/total))
-                                    )
+    latents = _custom_denoising(latents, model, positive, negative,
+                                cfg                 = cfg,
+                                sigmas              = sigmas,
+                                sampler             = sampler,
+                                sampler_b           = sampler_b,
+                                sampler_b_start     = sampler_b_start,
+                                base_step           = base_step,
+                                noise_scale         = noise_scale if add_noise else 0,
+                                noise_bias          = noise_bias  if add_noise else 0,
+                                noise_mask          = noise_mask,
+                                noise_seed          = noise_seed + preproc_steps,
+                                batch_subseeds      = batch_subseeds,
+                                extra_noise_freqs   = extra_noise_freqs,
+                                extra_noise_scales  = extra_noise_scales,
+                                fix_empty_latent    = True,
+                                keep_masked_area    = True,
+                                force_final_denoise = force_final_denoise,
+                                progress_preview    = ProgressPreview(100,
+                                    parent=(progress_preview, 100*prog[-2]/total, 100*prog[-1]/total))
+                                )
     out = comfy_latent.copy()
     out["samples"] = latents
     return out
@@ -766,6 +825,9 @@ def _stage3_core(comfy_latent : ComfyLatent,
                  cfg                 : float,
                  sigmas              : torch.Tensor,
                  sampler             : comfy.samplers.KSAMPLER,
+                 sampler_b           : comfy.samplers.KSAMPLER | None,
+                 sampler_b_start     : int,
+                 base_step           : int,
                  add_noise           : bool,
                  force_final_denoise : bool,
                  noise_seed          : int,
@@ -780,47 +842,53 @@ def _stage3_core(comfy_latent : ComfyLatent,
     noise_mask    : torch.Tensor | None = comfy_latent.get("noise_mask")
     batch_subseeds: list[int] | None    = comfy_latent.get("batch_index")
 
-    latents = _iterative_denoising(latents, model, positive, negative,
-                                   cfg                 = cfg,
-                                   sigmas              = sigmas,
-                                   sampler             = sampler,
-                                   noise_scale         = noise_scale if add_noise else 0,
-                                   noise_bias          = noise_bias  if add_noise else 0,
-                                   noise_mask          = noise_mask,
-                                   noise_seed          = noise_seed,
-                                   batch_subseeds      = batch_subseeds,
-                                   extra_noise_freqs   = extra_noise_freqs,
-                                   extra_noise_scales  = extra_noise_scales,
-                                   fix_empty_latent    = False,
-                                   keep_masked_area    = True,
-                                   force_final_denoise = force_final_denoise,
-                                   progress_preview = progress_preview
-                                   )
+    latents = _custom_denoising(latents, model, positive, negative,
+                                cfg                 = cfg,
+                                sigmas              = sigmas,
+                                sampler             = sampler,
+                                sampler_b           = sampler_b,
+                                sampler_b_start     = sampler_b_start,
+                                base_step           = base_step,
+                                noise_scale         = noise_scale if add_noise else 0,
+                                noise_bias          = noise_bias  if add_noise else 0,
+                                noise_mask          = noise_mask,
+                                noise_seed          = noise_seed,
+                                batch_subseeds      = batch_subseeds,
+                                extra_noise_freqs   = extra_noise_freqs,
+                                extra_noise_scales  = extra_noise_scales,
+                                fix_empty_latent    = False,
+                                keep_masked_area    = True,
+                                force_final_denoise = force_final_denoise,
+                                progress_preview = progress_preview
+                                )
     comfy_latent = comfy_latent.copy()
     comfy_latent["samples"] = latents
     return comfy_latent
 
 
-def _iterative_denoising(latents     : torch.Tensor,
-                         model       : ComfyModel,
-                         positive    : ComfyConditioning,
-                         negative    : ComfyConditioning,
-                         *,
-                         cfg                 : float,
-                         sigmas              : torch.Tensor,
-                         sampler             : comfy.samplers.KSAMPLER,
-                         noise_scale         : torch.Tensor | float | int | None = None,
-                         noise_bias          : torch.Tensor | float | int | None = None,
-                         noise_mask          : torch.Tensor | None               = None,
-                         noise_seed          : int,
-                         batch_subseeds      : list[int] | None                  = None,
-                         extra_noise_freqs   : tuple[int,...] | int              = 0,
-                         extra_noise_scales  : tuple[float,...] | float          = 0,
-                         fix_empty_latent    : bool                              = True,
-                         keep_masked_area    : bool                              = False,
-                         force_final_denoise : bool                              = False,
-                         progress_preview    : ProgressPreview | None            = None,
-                         ) -> torch.Tensor:
+def _custom_denoising(latents     : torch.Tensor,
+                      model       : ComfyModel,
+                      positive    : ComfyConditioning,
+                      negative    : ComfyConditioning,
+                      /,*,
+                      cfg                 : float,
+                      sigmas              : torch.Tensor,
+                      sampler             : comfy.samplers.KSAMPLER,
+                      sampler_b           : comfy.samplers.KSAMPLER | None    = None,
+                      sampler_b_start     : int                               = 9999,
+                      base_step           : int                               = 0,
+                      noise_scale         : torch.Tensor | float | int | None = None,
+                      noise_bias          : torch.Tensor | float | int | None = None,
+                      noise_mask          : torch.Tensor | None               = None,
+                      noise_seed          : int,
+                      batch_subseeds      : list[int] | None                  = None,
+                      extra_noise_freqs   : tuple[int,...] | int              = 0,
+                      extra_noise_scales  : tuple[float,...] | float          = 0,
+                      fix_empty_latent    : bool                              = True,
+                      keep_masked_area    : bool                              = False,
+                      force_final_denoise : bool                              = False,
+                      progress_preview    : ProgressPreview | None            = None,
+                      ) -> torch.Tensor:
     """
     Sampler function for iterative denoising of latent images using the provided sigmas.
 
@@ -877,6 +945,9 @@ def _iterative_denoising(latents     : torch.Tensor,
           `comfy.sample.sample_custom(..)`, so the progress reported by comfyui is scaled to
           the 0-100 range of the parent progress preview.
     """
+    # rename parameter sampler -> sampler_a (to prevent its accidental misuse)
+    sampler_a = sampler
+    del sampler
 
     # if sigmas is a list then convert it to tensor
     if isinstance(sigmas, (list,tuple)):
@@ -926,12 +997,14 @@ def _iterative_denoising(latents     : torch.Tensor,
 
     # generate the noise needed by `comfy.sample.sample_custom(..)`;
     # if both `noise_scale` and `noise_bias` are 0, then no noise is generated
+    # the "comfy_noise_is_zero" flag marks when the tensor contains all zeros
+    comfy_noise_is_zero : bool
+    comfy_noise         : torch.Tensor
     if isinstance(noise_scale, (float,int)) and noise_scale == 0 and noise_bias is None:
-        comfy_noise = torch.zeros(latents.shape,
-                                  dtype   = latents.dtype,
-                                  layout  = latents.layout,
-                                  device  = "cpu")
+        comfy_noise_is_zero = True
+        comfy_noise = torch.zeros_like(latents, device="cpu")
     else:
+        comfy_noise_is_zero = False
         comfy_noise = generate_noise(noise_seed, latents.shape,
                                      noise_bias     = noise_bias,
                                      noise_scale    = noise_scale,
@@ -940,17 +1013,49 @@ def _iterative_denoising(latents     : torch.Tensor,
                                      layout         = latents.layout,
                                      device         = "cpu")
 
+    # read the progress-bar flag directly from the ComfyUI configuration
+    disable_pbar = not getattr(comfy.utils, "PROGRESS_BAR_ENABLED", True)
 
-    # this wrapper modifies the progress report sent by comfyui
-    # to show an external progress from 0 to 100
-    steps = _num_steps(sigmas)
-    progress_wrapper = ProgressPreview( steps+1, parent=(progress_preview, 100/(steps+2), 100) )
+    # split the sigma sequence into two parts when the sampler must be changed midway
+    # `sigmas_a` is denoised with the primary sampler
+    # `sigmas_b` is denoised with the alternative sampler (`sampler_b`)
+    sigmas_a = sigmas
+    sigmas_b = None
+    if sampler_b is not None:
+        sigmas_a = truncate_sigmas_by_step_range( sigmas, step_range=(   0, sampler_b_start), base_step=base_step )
+        sigmas_b = truncate_sigmas_by_step_range( sigmas, step_range=(sampler_b_start, 9999), base_step=base_step )
+
+    steps   = _num_steps(sigmas)
+    steps_a = _num_steps(sigmas_a)
+    steps_b = _num_steps(sigmas_b)
 
     # generates the denoised latent using a native function from comfyui
-    disable_pbar = not comfy.utils.PROGRESS_BAR_ENABLED
-    latents = comfy.sample.sample_custom(model, comfy_noise, cfg, sampler, sigmas, positive, negative,
-                                         latents, noise_mask=noise_mask, callback=progress_wrapper,
-                                         disable_pbar=disable_pbar, seed=noise_seed)
+    comfy_noise_must_be_reset = False
+    if (sampler_a is not None) and (sigmas_a is not None):
+        comfy_noise_must_be_reset = True
+
+        progress_wrapper = ProgressPreview( steps_a, parent=(progress_preview, 100*(0+1)/steps, 100*(steps_a+1)/steps) )
+        latents          = comfy.sample.sample_custom(model, comfy_noise, cfg,
+                                                      sampler_a, sigmas_a,
+                                                      positive, negative, latents,
+                                                      seed         = noise_seed+1,
+                                                      noise_mask   = noise_mask,
+                                                      disable_pbar = disable_pbar,
+                                                      callback     = progress_wrapper)
+
+    # generates the denoised latent using a native function from comfyui
+    if (sampler_b is not None) and (sigmas_b is not None):
+        if comfy_noise_must_be_reset and (not comfy_noise_is_zero):
+            comfy_noise = torch.zeros_like(comfy_noise, device="cpu")
+
+        progress_wrapper = ProgressPreview( steps_b, parent=(progress_preview, 100*(steps_a+1)/steps, 100*(steps+1)/steps) )
+        latents          = comfy.sample.sample_custom(model, comfy_noise, cfg,
+                                                      sampler_b, sigmas_b,
+                                                      positive, negative, latents,
+                                                      seed         = noise_seed+2,
+                                                      noise_mask   = noise_mask,
+                                                      disable_pbar = disable_pbar,
+                                                      callback     = progress_wrapper)
 
     # when there's an inpainting mask, it seems like comfyui does not merge the
     # original image at the end of `sample_custom(..)`, so we manually merge it here
@@ -1020,7 +1125,7 @@ def estimate_initial_noise_features(comfy_latent : ComfyLatent,
             latents = torch.zeros(latents_shape, dtype=latents.dtype, layout=latents.layout, device="cpu")
 
     # run the sampler on pure noise and calculate the mean of the result
-    latents = _iterative_denoising(latents, model, positive, negative,
+    latents = _custom_denoising(latents, model, positive, negative,
                                    cfg                 = 1.0,
                                    sigmas              = sigmas,
                                    sampler             = sampler,
@@ -1057,18 +1162,9 @@ def _valid_conditioning(conditioning: ComfyConditioning | None, *,
         return conditioning
     return default
 
-def calc_sample_size(original_size: tuple[int,int], scale: float) -> tuple[int,int]:
+def _calc_sample_size(original_size: tuple[int,int], scale: float) -> tuple[int,int]:
     """Calculate the sample size based on the original size and the scale factor."""
     return (int(original_size[0] * scale), int(original_size[1] * scale))
-
-
-# def _is_empty_conditioning(comfy_conditioning: ComfyConditioning | None) -> bool:
-#     """Returns True if the conditioning tensor is empty or None."""
-#     if comfy_conditioning is None:
-#         return True
-#     if isinstance(comfy_conditioning,(list,tuple)) and len(comfy_conditioning) == 0:
-#         return True
-#     return False
 
 
 #============================== SIGMA PRESETS ==============================#

@@ -444,30 +444,43 @@ def _adjust_spectral_distribution(noise: Tensor,
 def truncate_sigmas_by_step_range(sigmas    : Tensor | None,
                                   step_range: tuple[int,int] | list[int] | None,
                                   *,
-                                  first_sigma_step: int = 0,
+                                  base_step: int = 0,
                                   ) -> Tensor | None:
     """
-    Truncate sigmas tensor based on step range.
+    Truncate a sigma schedule so that only the steps within a given range are kept.
 
     Args:
-        sigmas          : Tensor of sigma values.
-        step_range      : Tuple or list of (start_step, end_step) inclusive-exclusive.
-        first_sigma_step: The step number of the first sigma value in the tensor.
+        sigmas      : Tensor of sigma values, sorted in descending order.
+        step_range  : A `(start_step, end_step)` pair defining the range of steps
+                       to keep. The `end_step` is excluded from the returned set
+                       of sigmas. If this parameter is `None` or malformed, `sigmas`
+                       is returned unchanged.
+        step_offset : Index of the step represented by `sigmas[0]` within the
+                       complete schedule.  Defaults to 0.
 
     Returns:
-        Truncated sigmas tensor, or None if sigmas is invalid.
+        The truncated sigma tensor,
+        or `None` if the truncation result does not contain any sampleable step.
     """
     if sigmas is None or sigmas.numel() <= 1:
         return None
     if not isinstance(step_range, (list, tuple)) or len(step_range) < 2:
         return sigmas
 
-    start_step = max(0, step_range[0] - first_sigma_step)  # first step (inclusive)
-    end_step   = max(0, step_range[1] - first_sigma_step)  # last step (exclusive)
-    sigmas = sigmas[start_step:end_step + 1]
-    if sigmas.numel()<2:
+    # calculate the step range
+    first_step = max(0, step_range[0] - base_step)      # first step (inclusive)
+    last_step  = max(0, step_range[1] - base_step) - 1  # last step  (exclusive, hence the -1)
+    if last_step < first_step:
         return None
-    return sigmas
+
+    # convert to a sigma range
+    first_sigma = first_step      # +0: opening edge of `first_step`
+    last_sigma  = last_step  + 1  # +1: closing edge of `last_step`
+
+    # both `first_sigma` and `last_sigma` are included in the returned range,
+    # but `last_step` is fully excluded and will not be executed by the sampler
+    sigmas = sigmas[first_sigma:last_sigma+1]  
+    return sigmas if sigmas.numel()>=2 else None
 
 
 def truncate_sigmas_by_value_range(sigmas      : Tensor | None,

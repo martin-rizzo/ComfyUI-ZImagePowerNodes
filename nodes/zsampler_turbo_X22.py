@@ -212,13 +212,21 @@ class ZSamplerTurboX22(io.ComfyNode):
         #
         weak_stg2_prompt_influence = (positive_stg3 is None)
 
-        # define samplers for each stage;
-        # when "Spectral Tilt" is enabled, a custom sampler is used (EulerAss)
+        # define sampler and (sampler_b) for each stage;
+        samplers  : list[str|object] = [ "euler"     , "euler"    , "euler"     ]
+        samplers_b: list[str|object] = [ "dpmpp_sde" , "dpmpp_sde", "dpmpp_sde" ]
+
+        # when "Spectral Tilt" is enabled, a custom sampler is used (EulerAss or DPMPP_SDEss)
         stilt_stages, alpha_tilting, spectral_tilt_sharpness = _SPECTRAL_TILTS_BY_NAME[spectral_tilt]
-        samplers: list[str|object] = [ "euler" , "euler", "euler" ]
-        if "1" in stilt_stages: samplers[0] = EulerAss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
-        if "2" in stilt_stages: samplers[1] = EulerAss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
-        if "3" in stilt_stages: samplers[2] = EulerAss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
+        if "1" in stilt_stages:
+            samplers[0]   = EulerAss   (alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
+            samplers_b[0] = DPMPP_SDEss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
+        if "2" in stilt_stages:
+            samplers[1]   = EulerAss   (alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
+            samplers_b[1] = DPMPP_SDEss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
+        if "3" in stilt_stages:
+            samplers[2]   = EulerAss   (alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
+            samplers_b[2] = DPMPP_SDEss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
 
         # if the 'detailed refiner' is selected -> switch stage 3 to "dpmpp_sde".
         # if "Spectral Tilt" is also enabled for stage 3, use the custom "DPMPP_SDEss" sampler instead.
@@ -253,6 +261,8 @@ class ZSamplerTurboX22(io.ComfyNode):
             stage2_scramble_intensity= stage2_scramble_intensity,
             stage2_preproc_steps     = 1 if stage2_keep_coherence else 0,
             samplers                 = (*samplers,),
+            samplers_b               = (*samplers_b,),
+            samplers_b_start_step    = int( steps * (1.0 - detailed_sampling_level) ),
             progress_preview = ProgressPreview.from_model(model),
         )
 
