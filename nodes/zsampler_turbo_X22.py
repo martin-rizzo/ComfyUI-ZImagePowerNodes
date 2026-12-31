@@ -2,7 +2,7 @@
 File    : zsampler_turbo_X22.py
 Purpose : Experimental version node for denoising latent images with "Z-Sampler Turbo" (third Gen).
 Author  : Martin Rizzo | <martinrizzo@gmail.com>
-Date    : Dec 27 6, 2026
+Date    : Dec 27, 2026
 Repo    : https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes
 License : MIT
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -85,58 +85,81 @@ class ZSamplerTurboX22(io.ComfyNode):
                                      ),
                 io.String.Input      ("settings",
                                       optional=True, multiline=True, force_input=True,
-                                      tooltip="A string listing variables and their values for each filter you wish to customize.",
+                                      tooltip="This input is optional and can remain disconnected. It allows "
+                                              "connecting a multiline text node where each line follows the "
+                                              "'varname = value' format, letting you override the internal "
+                                              "settings used by this node. ",
                                      ),
-                io.Int.Input         ("seed",
-                                      default=1, min=1, max=0xffffffffffffffff, control_after_generate=True,
+                io.Int.Input         ("seed",  default=1,
+                                      min=1, max=0xffffffffffffffff, control_after_generate=True,
                                       tooltip="The seed used for the random noise generator, ensuring the same "
                                               "result is produced with the same value. ",
                                      ),
-                io.Int.Input         ("steps",
-                                      default=8, min=2, max=14, step=1,
+                io.Int.Input         ("steps",  default=8,
+                                      min=2, max=14, step=1,
                                       tooltip="Number of iterations to perform during the denoising process.",
                                      ),
-                io.Float.Input       ("initial_bias",
-                                      default=0.0, min=-0.5, max=0.5, step=0.01, round=0.01,
-                                      tooltip="Custom adjustment for initial noise bias, usually kept at 0.0; "
-                                              "Positive values amplify dominant prompt features (e.g., making bright "
-                                              "scenes brighter or dark scenes darker), while negative values temper "
-                                              "them. Keep in mind it reacts differently to every prompt, it's not a "
-                                              "simple brightness control. ",
+                io.Float.Input       ("initial_bias",  default=0.0,
+                                      min=-0.5, max=0.5, step=0.01, round=0.01,
+                                      tooltip="Adjusts the bias of the initial noise; usually left at 0.0. "
+                                              "Positive values amplify the dominant features of the prompt "
+                                              "(e.g., making bright scenes brighter and dark scenes darker), "
+                                              "while negative values dampen them. Note that its effect varies "
+                                              "from prompt to prompt; it is not a simple brightness control. ",
                                      ),
-                io.Float.Input       ("initial_overdose",
-                                      default=0.0, min=-0.5, max=0.5, step=0.01, round=0.01,
-                                      tooltip="???"
+                io.Float.Input       ("initial_overdose",  default=0.0,
+                                      min=-0.5, max=0.5, step=0.01, round=0.01,
+                                      tooltip="Adjusts the amplitude of the initial noise; usually left at 0.0. "
+                                              "Positive values amplify the noise, typically producing images with "
+                                              "more vivid colors, stronger contrast and more pronounced details, "
+                                              "while negative values reduce it, giving smoother, flatter and more "
+                                              "uniform results. ",
                                      ),
 
                 zi.Separator.Input("divider1", mode="divider", height=18),#========================
 
-                io.Boolean.Input     ("turbo_creativity",
-                                      default=False,
+                io.Boolean.Input     ("turbo_creativity",  default=False,
                                       tooltip="Enables turbo creativity. This scrambles the image to boost diversity "
                                               "in compositions while maintaining the general style and tone color. "
-                                              "Be aware that this may lead to hallucinations. ",
+                                              "Be aware that this may lead to hallucinations. Use "
+                                              "'turbo_creativity_level' to fine-tune how strong the effect becomes. ",
                                      ),
-                io.Float.Input       ("turbo_creativity_level",
-                                      default=1.0, min=0.0, max=1.0, step=0.1, round=0.1,
-                                      tooltip="???"
+                io.Float.Input       ("turbo_creativity_level",  default=0.8,
+                                      min=0.0, max=1.0, step=0.1, round=0.1,
+                                      tooltip="Sets the intensity of the turbo creativity effect, from 0.0 to 1.0. "
+                                              "At 1.0 the effect is applied at full strength, exactly as intended; "
+                                              "at 0.0 it is effectively disabled. Intermediate values produce "
+                                              "proportionally milder scrambling, which is useful for adding "
+                                              "compositional variety while keeping the model's hallucinations "
+                                              "under control. Only takes effect when 'turbo_creativity' is enabled. ",
                                      ),
 
                 zi.Separator.Input("divider2", mode="spacer", height=3),#==========================
 
-                io.Boolean.Input     ("detailed_sampling", default=False,
-                                      tooltip="???"
+                io.Boolean.Input     ("detailed_sampling",  default=False,
+                                      tooltip="Enables detailed sampling for the final part of the sampling process. "
+                                              "When enabled, the last steps are denoised by an alternative sampler "
+                                              "that is slower but produces finer details and sharper textures. "
+                                              "Use 'detailed_sampling_level' to control how many steps are handled "
+                                              "by this detailed sampler. "
                                      ),
-                io.Float.Input       ("detailed_sampling_level", default=0.1,
+                io.Float.Input       ("detailed_sampling_level",  default=0.2,
                                       min=0.0, max=1.0, step=0.1, round=0.1,
-                                      tooltip="???"
+                                      tooltip="Sets the fraction of the total steps that are denoised by the detailed "
+                                              "sampler: 0.0 disables it, 1.0 applies it to every step. Higher values "
+                                              "produce finer details, but also make the sampling process longer and "
+                                              "slower. Only takes effect when 'detailed_sampling' is enabled. "
                                      ),
 
                 zi.Separator.Input("divider3", mode="divider", height=18),#========================
 
-                io.Combo.Input       ("sigma_preset", default="bravo",
+                io.Combo.Input       ("sigma_preset",  default="bravo",
                                       options=["alpha", "bravo"],
-                                      tooltip="???"
+                                      tooltip="Selects the predefined sigma (noise-level) schedule applied across "
+                                              "the sampling stages. 'bravo' is the recommended default, it is the "
+                                              "second revision and produced the best overall results in most cases. "
+                                              "'alpha' is the original schedule, kept available because it may still "
+                                              "give better results in some specific cases. "
                                      ),
                 io.Combo.Input       ("latent_scaling",
                                       options=cls.sampling_scales(),
@@ -231,7 +254,7 @@ class ZSamplerTurboX22(io.ComfyNode):
         samplers_b: list[str|object] = [ "dpmpp_sde" , "dpmpp_sde", "dpmpp_sde" ]
 
         # when "Spectral Tilt" is enabled, a custom sampler is used (EulerAss or DPMPP_SDEss),
-        # dependiendo en que stage esta activo "1", "2" o "3"
+        # depending on which stage ("1", "2" or "3") is active
         stilt_stages, alpha_tilting, spectral_tilt_sharpness = _SPECTRAL_TILTS_BY_NAME[spectral_tilt]
         if "1" in stilt_stages:
             samplers[0]   = EulerAss   (alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
@@ -242,14 +265,6 @@ class ZSamplerTurboX22(io.ComfyNode):
         if "3" in stilt_stages:
             samplers[2]   = EulerAss   (alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
             samplers_b[2] = DPMPP_SDEss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
-
-        # if the 'detailed refiner' is selected -> switch stage 3 to "dpmpp_sde".
-        # if "Spectral Tilt" is also enabled for stage 3, use the custom "DPMPP_SDEss" sampler instead.
-        if detailed_sampling:
-            if detailed_sampling_level >= 0.2:
-                samplers[2] = "dpmpp_sde"
-                if "3" in spectral_tilt:
-                    samplers[2] = DPMPP_SDEss(alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
 
         # resolve the latent size scale for each stage:
         #  scales[0] -> scale used during the initial (and optional) noise estimation
