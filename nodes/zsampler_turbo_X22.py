@@ -15,6 +15,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 """
+import math
 from typing                        import Any
 from comfy_api.latest              import io
 from .                             import widgets as zi
@@ -33,6 +34,9 @@ _SAMPLING_SCALES_BY_NAME = {
     "max_speed"  : (0.25, 0.50, 0.75),
     "max_quality": (0.50, 0.75, 1.00),
 }
+_INITIAL_BIAS_RANGE     = ( 0.00, 1.80, 3.60)
+_INITIAL_OVERDOSE_RANGE = (-0.10, 0.23, 0.56)
+
 
 
 class ZSamplerTurboX22(io.ComfyNode):
@@ -100,6 +104,10 @@ class ZSamplerTurboX22(io.ComfyNode):
                                               "them. Keep in mind it reacts differently to every prompt, it's not a "
                                               "simple brightness control. ",
                                      ),
+                io.Float.Input       ("initial_overdose",
+                                      default=0.0, min=-0.5, max=0.5, step=0.01, round=0.01,
+                                      tooltip="???"
+                                     ),
 
                 zi.Separator.Input("divider1", mode="divider", height=18),#========================
 
@@ -116,18 +124,17 @@ class ZSamplerTurboX22(io.ComfyNode):
 
                 zi.Separator.Input("divider2", mode="spacer", height=3),#==========================
 
-                io.Boolean.Input     ("detailed_sampling",
-                                      default=False,
+                io.Boolean.Input     ("detailed_sampling", default=False,
                                       tooltip="???"
                                      ),
-                io.Float.Input       ("detailed_sampling_level",
-                                      default=0.1, min=0.0, max=1.0, step=0.1, round=0.1,
+                io.Float.Input       ("detailed_sampling_level", default=0.1,
+                                      min=0.0, max=1.0, step=0.1, round=0.1,
                                       tooltip="???"
                                      ),
 
                 zi.Separator.Input("divider3", mode="divider", height=18),#========================
 
-                io.Combo.Input       ("sigma_preset",
+                io.Combo.Input       ("sigma_preset", default="bravo",
                                       options=["alpha", "bravo"],
                                       tooltip="???"
                                      ),
@@ -146,7 +153,6 @@ class ZSamplerTurboX22(io.ComfyNode):
                                               "fine details. Each preset defines which stages (1, 2, or 3) receive "
                                               "this spectral modification and the intensity of the adjustment. "
                                      ),
-
             ],
             outputs=[
                 io.Latent.Output(display_name="latent_output",
@@ -165,6 +171,7 @@ class ZSamplerTurboX22(io.ComfyNode):
                 seed                   : int,
                 steps                  : int,
                 initial_bias           : float,
+                initial_overdose       : float,
                 turbo_creativity       : bool,
                 turbo_creativity_level : float,
                 detailed_sampling      : bool,
@@ -179,15 +186,22 @@ class ZSamplerTurboX22(io.ComfyNode):
                 denoise       : float                      = 1.0,
                 **kwargs
                 ) -> io.NodeOutput:
-        # round the float inputs to a single decimal place
-        initial_bias = round(initial_bias, 2)
+
+        # if settings were provided as a string, convert them to a dictionary
+        if isinstance(settings,str):
+            d: dict[str,str] = {}
+            for line in settings.strip().splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if "=" in line:
+                    key, value = line.split("=", 1)
+                    d[key.strip()] = value.strip()
+            settings = d
 
         # set sigma limits when denoise is less than 1.0, typically used for inpainting
         sigma_limits = ( denoise**0.5 , 0 ) if denoise < 0.999 else None
 
-        # configure the perturbation of the initial noise
-        initial_noise_overdose   = 0.2  # (intensity * 0.4) with intensity fixed at 0.5
-        initial_noise_bias_level = min(max(-10.0, 20 * initial_bias), 10.0)
 
         # turbo_creativity enables stage2 scrambling + coherence step
         stage2_keep_coherence     = False
@@ -216,7 +230,8 @@ class ZSamplerTurboX22(io.ComfyNode):
         samplers  : list[str|object] = [ "euler"     , "euler"    , "euler"     ]
         samplers_b: list[str|object] = [ "dpmpp_sde" , "dpmpp_sde", "dpmpp_sde" ]
 
-        # when "Spectral Tilt" is enabled, a custom sampler is used (EulerAss or DPMPP_SDEss)
+        # when "Spectral Tilt" is enabled, a custom sampler is used (EulerAss or DPMPP_SDEss),
+        # dependiendo en que stage esta activo "1", "2" o "3"
         stilt_stages, alpha_tilting, spectral_tilt_sharpness = _SPECTRAL_TILTS_BY_NAME[spectral_tilt]
         if "1" in stilt_stages:
             samplers[0]   = EulerAss   (alpha_tilting, alpha_sharpness=spectral_tilt_sharpness)
@@ -241,6 +256,19 @@ class ZSamplerTurboX22(io.ComfyNode):
         #  scales[1] -> scale used during the first stage
         #  scales[2] -> scale used during the second stage
         latent_sample_scales = _SAMPLING_SCALES_BY_NAME.get(latent_scaling)
+
+        # remap "initial_bias" into the internal `initial_noise_bias_level` value.
+        # the three-point range (negative / neutral / positive) is read from `settings`;
+        # if the user did not supply the range, fall back to _INITIAL_BIAS_RANGE
+        value_range = _read_tuple_from_settings("initial_bias", settings, length=3, default=_INITIAL_BIAS_RANGE )
+        initial_noise_bias_level = _bipolar_lerp(round(initial_bias, 2)*2, value_range[0], value_range[1], value_range[2])
+
+        # remap "initial_overdose" into the internal `initial_noise_overdose` value.
+        # the three-point range (negative / neutral / positive) is read from `settings`;
+        # if the user did not supply the range, fall back to _INITIAL_OVERDOSE_RANGE
+        value_range = _read_tuple_from_settings("initial_overdose", settings, length=3, default=_INITIAL_OVERDOSE_RANGE )
+        initial_noise_overdose = _bipolar_lerp(round(initial_overdose, 2)*2, value_range[0], value_range[1], value_range[2])
+
 
         # run the Z-Sampler Turbo core method on the latent image
         latent_output = zsampler_turbo_core(
@@ -278,3 +306,75 @@ class ZSamplerTurboX22(io.ComfyNode):
     @staticmethod
     def sampling_scales() -> list[str]:
         return list( _SAMPLING_SCALES_BY_NAME.keys() )
+
+
+
+#============================ HELPER FUNCTIONS =============================#
+
+def _bipolar_lerp(factor: float, negative: float, neutral: float, positive: float, /) -> float:
+    """
+    Performs linear interpolation between `negative` and `positive` values, using `neutral` as pivot point.
+    Args:
+        factor   : Interpolation factor in the range [-1, 1].
+        negative : The lower bound value       (used when factor is -1).
+        neutral  : The pivot or baseline value (used when factor is  0).
+        positive : The upper bound value       (used when factor is  1).
+    Returns:
+        The interpolated float value based on the given factor and bounds.
+    """
+    slope: float = (positive - neutral) if factor >= 0 else (neutral - negative)
+    return neutral + factor * slope
+
+
+def _read_tuple_from_settings(varname : str,
+                              settings: dict[str, str] | None,
+                              /,*,
+                              length : int,
+                              default: tuple[float, ...],
+                              ) -> tuple[float, ...]:
+    """
+    Reads a tuple of floats from the settings dictionary.
+
+    The value stored under `varname` is expected to be a string containing comma-separated
+    numbers, optionally wrapped in parentheses (e.g., "(-1.0, 0.0, 1.0)"). The string must
+    contain at least `length` numbers; any extra numbers are ignored.
+
+    The function falls back to `default` whenever the input cannot be used, that is:
+    when the key is missing, when there are fewer than `length` numbers, when any
+    number cannot be parsed as a float, or when any number is not finite (NaN or Inf).
+
+    Args:
+        varname  : The key to look up in the settings dictionary.
+        settings : A dictionary of string key-value pairs, or None.
+        length   : The number of elements to read (and return). Must be non-negative.
+        default  : The fallback tuple returned when the value is missing or invalid.
+                   It must contain exactly the number of elements given by `length`.
+    Returns:
+        A tuple of exactly `length` finite floats, or `default` if the value is missing or invalid.
+    """
+    if length < 0:
+        raise ValueError("length must be non-negative")
+    if len(default) != length:
+        raise ValueError(f"default tuple must contain exactly {length} element(s), got {len(default)}")
+
+    raw_value = settings.get(varname) if isinstance(settings, dict) else None
+    if not isinstance(raw_value, str):
+        return default
+
+    cleaned = raw_value.strip()
+    if cleaned.startswith("(") and cleaned.endswith(")"):
+        cleaned = cleaned[1:-1]
+
+    parts = cleaned.split(",") if cleaned.strip() else []
+    if len(parts) < length:
+        return default
+
+    try:
+        parsed = tuple(float(p.strip()) for p in parts[:length])
+    except ValueError:
+        return default
+
+    if any(not math.isfinite(val) for val in parsed):
+        return default
+
+    return parsed
